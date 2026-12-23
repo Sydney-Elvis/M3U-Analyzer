@@ -1,202 +1,96 @@
 # M3U Analyzer
 
-**M3U Analyzer is a read-only IPTV catalog intelligence tool.**
+**A desktop app for Windows and macOS that compares IPTV providers, so you can see what one gives you that another doesn't.**
 
-It helps you explore, understand, and compare IPTV providers by analyzing their playlists, content structure, and guide data.
+> **Status: early development.** Importing and storage work and are covered by tests. There is no app to download yet. See [Progress](#progress).
 
----
+## What it answers
 
-## 🎯 The Problem
+- Which channels, movies, and series does each provider have that the others don't?
+- Which of my local channels does each one carry?
+- Which has the better TV guide?
+- How many streams can I watch at once, and when does the account expire?
+- Is the picture really 4K, and does the stream start quickly and stay up?
 
-Most IPTV tools focus on:
-- playing streams  
-- managing playlists  
-- filtering or proxying channels  
+Provider catalogs are large and messy: names are inconsistent, duplicates are common, and a big number of channels says little about whether it has the ones you watch. M3U Analyzer sorts through that and shows its reasoning.
 
-But none clearly answer:
+## What it compares
 
-> **What does this provider actually contain?**  
-> **How is it different from another provider?**
+### Catalog
 
-Playlists are large (10,000–50,000+ channels), inconsistent, and difficult to understand:
-- group names are unstructured  
-- channel names are inconsistent  
-- duplicates and regional variants are common  
-- EPG quality varies widely  
+- Live channels, movies, and series: shared, unique to one source, and likely matches under different names
+- Local channels, using call sign, city, and network where the names provide them
+- Distinct titles as well as raw counts, so duplicates don't make a provider look bigger
+- Groups and categories, with search and filtering
 
-Existing tools help you *use* IPTV.  
-M3U Analyzer helps you *understand* it.
+### Account
 
----
+- Maximum connections, account status, and expiry date
+- Catch-up availability, where the provider lists it
+- Price and plan notes that you enter yourself
 
-## 🧠 The Goal
+Account details need an Xtream login. A plain M3U playlist usually doesn't include them.
 
-M3U Analyzer is intentionally focused and read-only.
+### Guide
 
-It provides:
+- How many channels have guide data, and how far ahead it runs
+- Gaps, missing programmes, and channels that don't line up with the guide
 
-### 1. Provider Visualization
+### Streams
 
-Understand a single provider’s content:
-- Live TV groups and channels
-- Movies (VOD)
-- Series
-- Group/category structure
-- Channel distribution and density
+You choose a short list of channels, and the app tests the same ones on each provider:
 
-Quickly answer:
-- What content is actually here?
-- How is it organized?
-- Is this provider clean or noisy?
+- Actual resolution, video codec, frame rate, HDR, and audio format
+- Bitrate, startup time, stalls, and dead channels
+- Repeat tests at different times, because evenings are often worse
 
----
+Testing opens real streams. It runs one at a time, only when you ask, and can use up a connection on your account while it runs. It needs `ffprobe` (part of FFmpeg), either installed on your computer or run through Docker.
 
-### 2. Search & Discovery
+## How to read the results
 
-Find content across large catalogs:
-- Search by channel name or keyword
-- Filter by group/category
-- Identify if a provider contains specific content
-- Explore variations and duplicates
+- **Advertised and measured are kept apart.** "4K" in a channel name is the provider's claim until a stream test confirms the resolution. Even then, a test can't tell whether the video was upscaled.
+- **Matches come with a reason and a confidence level.** Uncertain matches are shown as uncertain.
+- **Unknown is not zero.** If a section fails to import, the app says so and doesn't report it as empty.
+- **There is no overall score.** You see a scorecard and decide what matters to you.
+- **Stream results describe your connection at that moment.** Your internet provider, location, and the time of day all affect them.
 
-Because:
-> Finding a channel in 20,000 entries shouldn’t be guesswork.
+## Privacy
 
----
+- Everything runs on your computer. There is no account to create and no hosted service.
+- Playable stream URLs are never stored, because they often contain your login.
+- Your logins stay on your computer and are never sent to a cloud service.
+- Logs, errors, and exports have logins removed.
 
-### 3. Provider Comparison
+### Optional local AI
 
-Compare two providers side-by-side:
-- Channels present in both providers
-- Channels unique to each provider
-- Likely equivalent channels (even with inconsistent naming)
-- Group/category differences
-- Content coverage differences
+A later version may use an AI model running on your own computer to help with uncertain matches and to sort foreign-language movies and series. It will be off by default. It will only see details such as titles, groups, and years, never your logins, provider addresses, or stream URLs. Its answers will be labeled as suggestions, and you decide whether to accept them.
 
-This answers:
-- What am I missing if I switch providers?
-- Which provider is stronger for specific content?
+## What it is not
 
----
+M3U Analyzer is not a media player, stream proxy, playlist editor, or DVR, and it never changes anything at your provider. It doesn't supply or recommend IPTV content or providers.
 
-### 4. EPG Analysis
+## Progress
 
-Evaluate guide quality across providers:
-- Guide duration (24 hours vs multiple days/weeks)
-- Coverage completeness
-- Missing or sparse guide data
-- Alignment between channels and EPG entries
+| Area | State |
+|---|---|
+| Import M3U playlists, Xtream accounts, and XMLTV guides | Built |
+| Store imports as snapshots in a local database | Built |
+| Channel, movie, and series matching and comparison | Next |
+| Desktop app for Windows and macOS (.NET MAUI) | Next |
+| Account and guide comparison | Planned for the first release |
+| Stream testing | Planned after the first release |
+| Local AI suggestions | Later |
 
-Because:
-> A provider without a usable guide is often unusable in practice.
+The first release will compare two sources. Comparing more than two will follow.
 
----
+Linux isn't planned.
 
-## 🚫 What This Project Is NOT
+## Relationship to M3Undle
 
-M3U Analyzer is **not**:
-- a stream proxy  
-- a playlist editor  
-- a media player  
-- a DVR backend  
-- a provider management system  
+[M3Undle](https://github.com/Sydney-Elvis/M3Undle) manages your providers and publishes a lineup to your players. M3U Analyzer helps you choose between providers in the first place. You don't need one to use the other.
 
-It does **not**:
-- stream content  
-- rebroadcast streams  
-- modify playlists  
+Both use the `M3Undle.Core` library for reading playlists and guides. Matching and comparison will live there too, so both projects give the same answers.
 
-It is strictly:
-> **a read-only analysis and comparison tool**
+## License
 
----
-
-## 🧩 Why This Exists
-
-Current tools focus on:
-- playlist management  
-- stream delivery  
-- playback  
-
-Some tools analyze playlists, but only for:
-- stream health  
-- broken links  
-- technical validation :contentReference[oaicite:0]{index=0}  
-
-Others provide utilities like:
-- playlist creation  
-- EPG generation  
-- API-based management :contentReference[oaicite:1]{index=1}  
-
-But none provide:
-- provider-to-provider comparison  
-- catalog-level insights  
-- meaningful summaries of content differences  
-
-M3U Analyzer fills that gap.
-
----
-
-## 🏗️ Core Principles
-
-- **Read-only first** — no risk, no side effects  
-- **Clarity over automation** — explain what exists, don’t guess silently  
-- **Deterministic results** — avoid “magic” unless clearly labeled  
-- **Handle real-world data** — messy names, duplicates, inconsistent metadata  
-- **Focus on insight, not plumbing**
-
----
-
-## 🚀 Project Scope (Initial)
-
-The first version focuses on:
-
-- Importing M3U playlists (URL or file)
-- Parsing and normalizing channel/group data
-- Visualizing provider structure
-- Searching and filtering large catalogs
-- Comparing two providers
-- Basic EPG analysis
-
-Future enhancements may include:
-- improved matching heuristics
-- better duplicate detection
-- optional AI-assisted search and summaries
-
----
-
-## 🔍 Example Questions M3U Analyzer Helps Answer
-
-- Does this provider actually have the channels I care about?
-- Which provider has better sports coverage?
-- How much overlap exists between providers?
-- Which provider has a better EPG?
-- How noisy or duplicated is this catalog?
-
----
-
-## 🧠 Relationship to M3Undle
-
-M3U Analyzer is a **companion project** to M3Undle.
-
-- **M3Undle** → manage, normalize, and publish lineups  
-- **M3U Analyzer** → explore and compare provider catalogs  
-
-Shared components (planned):
-- playlist parsing
-- normalization logic
-- matching and comparison engine
-
----
-
-## ⚠️ Disclaimer
-
-M3U Analyzer does not provide or distribute any IPTV content.
-
-Users are responsible for their own data sources and compliance with applicable laws.
-
----
-
-## 📌 Status
-
-Early development.
+[Apache License 2.0](LICENSE). You are responsible for the sources you use and for following the laws that apply to you.
