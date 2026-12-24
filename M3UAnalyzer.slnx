@@ -14,4 +14,7 @@
     <Project Path="tests/M3UAnalyzer.Application.Tests/M3UAnalyzer.Application.Tests.csproj" />
     <Project Path="tests/M3UAnalyzer.TestSupport/M3UAnalyzer.TestSupport.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/M3UAnalyzer.Trial/M3UAnalyzer.Trial.csproj" />
+  </Folder>
 </Solution>
