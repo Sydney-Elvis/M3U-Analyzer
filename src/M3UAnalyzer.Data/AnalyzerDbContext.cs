@@ -22,7 +22,8 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
             e.ToTable("Sources");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasMaxLength(36);
-            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired().UseCollation("NOCASE");
+            e.HasIndex(x => x.Name).IsUnique();
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.DisplayLocation).HasMaxLength(500).IsRequired();
             e.Property(x => x.CurrentSnapshotId).HasMaxLength(36);
@@ -37,6 +38,7 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.CoreReference).HasMaxLength(64);
             e.Property(x => x.ErrorSummary).HasMaxLength(1000);
+            e.Property(x => x.AccountStatus).HasMaxLength(64);
             e.HasIndex(x => new { x.SourceId, x.StartedUtc });
             e.HasOne<SourceEntity>().WithMany().HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.Cascade);
         });

@@ -248,6 +248,16 @@ namespace M3UAnalyzer.Data.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("AccountExpiresUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AccountMaxConnections")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AccountStatus")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("BytesFetched")
                         .HasColumnType("INTEGER");
 
@@ -347,15 +357,16 @@ namespace M3UAnalyzer.Data.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ProtectedSecret")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime>("UpdatedUtc")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
 
                     b.ToTable("Sources", (string)null);
                 });

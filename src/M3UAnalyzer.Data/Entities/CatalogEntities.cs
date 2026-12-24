@@ -10,7 +10,6 @@ public sealed class SourceEntity
     public string Name { get; set; } = string.Empty;
     public SourceKind Kind { get; set; }
     public string DisplayLocation { get; set; } = string.Empty;
-    public string? ProtectedSecret { get; set; }
     public bool IncludeVod { get; set; }
     public bool IncludeSeries { get; set; }
     public DateTime CreatedUtc { get; set; }
@@ -30,6 +29,9 @@ public sealed class SnapshotEntity
     public string? CoreReference { get; set; }
     public int RulesVersion { get; set; }
     public string? ErrorSummary { get; set; }
+    public string? AccountStatus { get; set; }
+    public DateTime? AccountExpiresUtc { get; set; }
+    public int? AccountMaxConnections { get; set; }
 }
 
 public sealed class SnapshotSectionEntity

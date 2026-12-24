@@ -11,7 +11,7 @@ public sealed class XtreamAuthenticationException() : Exception("The provider re
 
 public sealed record XtreamImportOptions(bool IncludeVod, bool IncludeSeries);
 
-public sealed record XtreamImportSummary(int Live, int Vod, int Series, int WarningCount);
+public sealed record XtreamImportSummary(int Live, int Vod, int Series, int WarningCount, XtreamAccountInfo? Account = null);
 
 public sealed class XtreamImporter(IXtreamApiClient client)
 {
@@ -150,7 +150,7 @@ public sealed class XtreamImporter(IXtreamApiClient client)
             new SectionResult(CatalogSection.Episodes, SectionStatus.NotRequested, 0, null),
             cancellationToken);
         await sink.AddWarningsAsync(warnings.ToWarnings(), cancellationToken);
-        return new XtreamImportSummary(live, vod, series, warnings.TotalCount);
+        return new XtreamImportSummary(live, vod, series, warnings.TotalCount, account);
     }
 
     private static async Task<int> MarkNotRequestedAsync(

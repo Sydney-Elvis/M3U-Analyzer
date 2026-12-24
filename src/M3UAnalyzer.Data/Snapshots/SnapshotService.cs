@@ -6,8 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace M3UAnalyzer.Data.Snapshots;
 
+/// <summary>Account facts the provider reported during one import. Null members mean "not reported".</summary>
+public sealed record SnapshotAccount(string? Status, DateTime? ExpiresUtc, int? MaxConnections);
+
 /// <summary>How an import ended, as reported by the orchestrator.</summary>
-public sealed record SnapshotFinish(long? BytesFetched = null, string? FatalError = null, bool Cancelled = false);
+public sealed record SnapshotFinish(long? BytesFetched = null, string? FatalError = null, bool Cancelled = false, SnapshotAccount? Account = null);
 
 /// <summary>Owns snapshot status transitions, the current-snapshot pointer, retention, and crash recovery.</summary>
 public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> contextFactory, TimeProvider timeProvider)
@@ -15,6 +18,7 @@ public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> context
     public const string InterruptedMessage = "Interrupted: the application stopped during this import.";
     public const int FailedHistoryToKeep = 10;
     private const int MaxErrorSummaryLength = 1000;
+    private const int MaxAccountStatusLength = 64;
 
     public static SnapshotStatus DecideStatus(IReadOnlyCollection<SnapshotSectionEntity> sections, SnapshotFinish finish)
     {
@@ -102,6 +106,9 @@ public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> context
         snapshot.DurationMs = (long)(now - snapshot.StartedUtc).TotalMilliseconds;
         snapshot.BytesFetched = finish.BytesFetched;
         snapshot.ErrorSummary = Truncate(TextRedactor.Redact(finish.Cancelled ? "Cancelled by user." : finish.FatalError));
+        snapshot.AccountStatus = Truncate(TextRedactor.Redact(finish.Account?.Status), MaxAccountStatusLength);
+        snapshot.AccountExpiresUtc = finish.Account?.ExpiresUtc;
+        snapshot.AccountMaxConnections = finish.Account?.MaxConnections;
 
         var source = await db.Sources.SingleAsync(item => item.Id == snapshot.SourceId, cancellationToken);
         if (status == SnapshotStatus.Complete)
@@ -225,6 +232,6 @@ public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> context
             cancellationToken);
     }
 
-    private static string? Truncate(string? value) =>
-        value is { Length: > MaxErrorSummaryLength } ? value[..MaxErrorSummaryLength] : value;
+    private static string? Truncate(string? value, int maxLength = MaxErrorSummaryLength) =>
+        value is not null && value.Length > maxLength ? value[..maxLength] : value;
 }

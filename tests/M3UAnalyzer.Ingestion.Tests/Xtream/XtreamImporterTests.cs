@@ -25,7 +25,7 @@ public sealed class XtreamImporterTests
     {
         var (sink, summary) = await RunAsync(new FixtureXtreamApiClient());
 
-        Assert.AreEqual(new XtreamImportSummary(Live: 4, Vod: 2, Series: 1, WarningCount: 3), summary);
+        Assert.AreEqual(new XtreamImportSummary(Live: 4, Vod: 2, Series: 1, WarningCount: 3), summary with { Account = null });
         Assert.AreEqual(new SectionResult(CatalogSection.Live, SectionStatus.Ok, 4, null), sink.Sections[CatalogSection.Live]);
         Assert.AreEqual(new SectionResult(CatalogSection.Vod, SectionStatus.Ok, 2, null), sink.Sections[CatalogSection.Vod]);
         Assert.AreEqual(new SectionResult(CatalogSection.Series, SectionStatus.Ok, 1, null), sink.Sections[CatalogSection.Series]);
