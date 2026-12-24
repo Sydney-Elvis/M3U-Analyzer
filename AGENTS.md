@@ -1,6 +1,7 @@
 # AGENTS.md — M3U Analyzer
 
-Read-only IPTV catalog analysis app: .NET 10, Blazor Server + MudBlazor, SQLite.
+Read-only IPTV catalog analysis app for Windows and macOS: .NET 10 libraries, SQLite,
+and a native .NET MAUI window. No web server, no Linux build.
 Not a player, proxy, DVR, or playlist editor. Never writes to providers.
 
 ## One task at a time
@@ -14,9 +15,12 @@ Not a player, proxy, DVR, or playlist editor. Never writes to providers.
 - src/M3UAnalyzer.Ingestion  -> Domain, M3Undle.Core
 - src/M3UAnalyzer.Analysis   -> Domain, M3Undle.Core
 - src/M3UAnalyzer.Data       -> Domain, EF Core SQLite
-- src/M3UAnalyzer.Web        -> all of the above, MudBlazor
+- src/M3UAnalyzer.Application -> all of the above. Everything the app does, without a window.
+- src/M3UAnalyzer.Desktop    -> Application only, .NET MAUI. Not in M3UAnalyzer.slnx; it has
+  its own solution, so a missing MAUI workload never breaks the other projects.
+- tools/M3UAnalyzer.Trial    -> Application. Developer console tool, never shipped.
 - tests/M3UAnalyzer.TestSupport -> Domain
-Enforced by tests in tests/M3UAnalyzer.Web.Tests/Architecture.
+Enforced by tests in tests/M3UAnalyzer.Application.Tests/Architecture.
 
 ## M3Undle.Core
 - Built from source at the commit in build/m3undle-core.ref, via build/M3UndleCore.targets.
@@ -56,7 +60,11 @@ Enforced by tests in tests/M3UAnalyzer.Web.Tests/Architecture.
 - Never store, log, show, or export a playable stream URL. Store StreamKey hashes.
 - Before logging or saving: URLs go through SecretRedactor; messages that may
   contain URLs go through TextRedactor.
-- Secrets only through ICredentialProtector.
+- Logins are typed in or read from the user's .env file. They live in memory only, inside
+  SourceConnection / XtreamCredentials. Never write them to the database, a file, a log or
+  an error. Only SourceConnection.DisplayLocation may be stored or shown.
+- Never create, open or print a real .env file. Tests write their own with fake values.
+- A source is identified by the name the user gave it, never by its host or login.
 - Outbound HTTP only through ISourceFetcher.
 
 ## Finish

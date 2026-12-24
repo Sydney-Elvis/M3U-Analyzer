@@ -197,7 +197,7 @@ public sealed class SourceFetcherTests
         var closedPort = GetUnusedPort();
 
         var ex = await Assert.ThrowsExactlyAsync<FetchFailedException>(
-            () => _fetcher.FetchUrlAsync($"http://alice:s3cret@127.0.0.1:{closedPort}/get.php?username=alice&password=s3cret", LoopbackPolicy, CancellationToken.None));
+            () => _fetcher.FetchUrlAsync($"http://alice:s3cret@127.0.0.1:{closedPort}/get.php?username=alice&password=s3cret", LoopbackPolicy with { IdleTimeout = TimeSpan.FromSeconds(8) }, CancellationToken.None));
 
         Assert.AreEqual(FetchFailureKind.Network, ex.Kind);
         Assert.AreEqual($"Network error fetching from http://127.0.0.1:{closedPort}: ConnectionError.", ex.Message);

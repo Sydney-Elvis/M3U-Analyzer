@@ -25,3 +25,7 @@ data/
 # Syncthing
 .stfolder/
 .stignore
+
+# Provider logins
+.env
+.env.*
