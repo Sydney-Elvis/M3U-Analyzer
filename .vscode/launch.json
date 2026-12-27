@@ -1,0 +1,25 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Trial: practice playlist",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build trial",
+            "program": "${workspaceFolder}/tools/M3UAnalyzer.Trial/bin/Debug/net10.0/M3UAnalyzer.Trial.dll",
+            "args": ["${workspaceFolder}/data/trial"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Trial: my providers",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build trial",
+            "program": "${workspaceFolder}/tools/M3UAnalyzer.Trial/bin/Debug/net10.0/M3UAnalyzer.Trial.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}

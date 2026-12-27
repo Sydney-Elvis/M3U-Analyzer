@@ -1,0 +1,12 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build trial",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/tools/M3UAnalyzer.Trial/M3UAnalyzer.Trial.csproj"],
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}
