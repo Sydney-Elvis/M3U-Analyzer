@@ -13,6 +13,7 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
     public DbSet<ItemEntity> Items => Set<ItemEntity>();
     public DbSet<ItemGroupEntity> ItemGroups => Set<ItemGroupEntity>();
     public DbSet<ItemDerivedEntity> ItemDerived => Set<ItemDerivedEntity>();
+    public DbSet<MatchDecisionEntity> MatchDecisions => Set<MatchDecisionEntity>();
     public DbSet<EpisodeEntity> Episodes => Set<EpisodeEntity>();
     public DbSet<SeriesEpisodeLoadEntity> SeriesEpisodeLoads => Set<SeriesEpisodeLoadEntity>();
 
@@ -116,6 +117,19 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
             e.Property(x => x.Feed).HasMaxLength(16);
             e.HasIndex(x => new { x.SnapshotId, x.Quality });
             e.HasOne<ItemEntity>().WithOne().HasForeignKey<ItemDerivedEntity>(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MatchDecisionEntity>(e =>
+        {
+            e.ToTable("MatchDecisions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.SourceAId).HasMaxLength(36);
+            e.Property(x => x.SourceBId).HasMaxLength(36);
+            e.Property(x => x.KeyA).IsRequired();
+            e.Property(x => x.KeyB).IsRequired();
+            e.HasIndex(x => new { x.SourceAId, x.SourceBId });
+            e.HasOne<SourceEntity>().WithMany().HasForeignKey(x => x.SourceAId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<SourceEntity>().WithMany().HasForeignKey(x => x.SourceBId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<EpisodeEntity>(e =>

@@ -1,0 +1,261 @@
+# Invented names with the answer a person would give. Correct any line you disagree with.
+# type	name A	group A	name B	group B	expected (Same, SameOtherQuality, Unsure, No)
+live	US | Orbit News		US| Orbit News		Same
+live	US | Orbit News HD		US: Orbit News		Same
+live	UK | Orbit News FHD		UK◈ Orbit News ᴴᴰ		SameOtherQuality
+live	US | Nimbus Sports 1		US| Nimbus Sports 1		Same
+live	US | Nimbus Sports 1 HD		US: Nimbus Sports 1		Same
+live	UK | Nimbus Sports 1 FHD		UK◈ Nimbus Sports 1 ᴴᴰ		SameOtherQuality
+live	US | Harbor Kids		US| Harbor Kids		Same
+live	US | Harbor Kids HD		US: Harbor Kids		Same
+live	UK | Harbor Kids FHD		UK◈ Harbor Kids ᴴᴰ		SameOtherQuality
+live	US | Lantern Movies		US| Lantern Movies		Same
+live	US | Lantern Movies HD		US: Lantern Movies		Same
+live	UK | Lantern Movies FHD		UK◈ Lantern Movies ᴴᴰ		SameOtherQuality
+live	US | Summit TV		US| Summit TV		Same
+live	US | Summit TV HD		US: Summit TV		Same
+live	UK | Summit TV FHD		UK◈ Summit TV ᴴᴰ		SameOtherQuality
+live	US | Meadow & Vine		US| Meadow & Vine		Same
+live	US | Meadow & Vine HD		US: Meadow & Vine		Same
+live	UK | Meadow & Vine FHD		UK◈ Meadow & Vine ᴴᴰ		SameOtherQuality
+live	US | Canal Ríos		US| Canal Ríos		Same
+live	US | Canal Ríos HD		US: Canal Ríos		Same
+live	UK | Canal Ríos FHD		UK◈ Canal Ríos ᴴᴰ		SameOtherQuality
+live	US | Tidewater 24		US| Tidewater 24		Same
+live	US | Tidewater 24 HD		US: Tidewater 24		Same
+live	UK | Tidewater 24 FHD		UK◈ Tidewater 24 ᴴᴰ		SameOtherQuality
+live	US | Orbit News		 US Orbit News		Same
+live	US | Orbit News		Orbit News	USA | Entertainment	Same
+live	US | Orbit News HEVC		US | ORBIT NEWS RAW		Same
+live	US | OrbitNews		US | Orbit News		Same
+live	CA | Harbor Kids		Harbor Kids	Canada | Kids	Same
+live	FR | Canal Ríos		FR| Canal Rios		Same
+live	US | Meadow & Vine		US | Meadow and Vine		Same
+live	US | Summit TV (East)		US Summit TV [East]		Same
+live	US | Summit TV (West)		US Summit TV West		Same
+live	US | Lantern +1		US | Lantern +1 HD		Same
+live	US | Nimbus Sports 1 4K		US | Nimbus Sports 1 HD		SameOtherQuality
+live	US | Nimbus Sports 1 FHD		US | Nimbus Sports 1 SD		SameOtherQuality
+live	US | Nimbus Sports 1 UHD		US | Nimbus Sports 1		SameOtherQuality
+live	US | Harbor Kids 4K		US | Harbor Kids HD		SameOtherQuality
+live	US | Harbor Kids FHD		US | Harbor Kids SD		SameOtherQuality
+live	US | Harbor Kids UHD		US | Harbor Kids		SameOtherQuality
+live	US | Lantern Movies 4K		US | Lantern Movies HD		SameOtherQuality
+live	US | Lantern Movies FHD		US | Lantern Movies SD		SameOtherQuality
+live	US | Lantern Movies UHD		US | Lantern Movies		SameOtherQuality
+live	US | Summit TV 4K		US | Summit TV HD		SameOtherQuality
+live	US | Summit TV FHD		US | Summit TV SD		SameOtherQuality
+live	US | Summit TV UHD		US | Summit TV		SameOtherQuality
+live	US | Nimbus Sports 1		US | Nimbus Sports 2		No
+live	US | Nimbus Sports 4		US | Nimbus Sports 5		No
+live	US | Nimbus Sports 1		US | Nimbus Sports 11		No
+live	US | Nimbus Sports 2		US | Nimbus Sports 12		No
+live	US | Nimbus Sports		US | Nimbus Sports 2		No
+live	US | Nimbus Sports		US | Nimbus Sports+		No
+live	US | Orbit News 1		US | Orbit News 2		No
+live	US | Orbit News 4		US | Orbit News 5		No
+live	US | Orbit News 1		US | Orbit News 11		No
+live	US | Orbit News 2		US | Orbit News 12		No
+live	US | Orbit News		US | Orbit News 2		No
+live	US | Orbit News		US | Orbit News+		No
+live	US | Lantern 1		US | Lantern 2		No
+live	US | Lantern 4		US | Lantern 5		No
+live	US | Lantern 1		US | Lantern 11		No
+live	US | Lantern 2		US | Lantern 12		No
+live	US | Lantern		US | Lantern 2		No
+live	US | Lantern		US | Lantern+		No
+live	US | Harbor Kids 1		US | Harbor Kids 2		No
+live	US | Harbor Kids 4		US | Harbor Kids 5		No
+live	US | Harbor Kids 1		US | Harbor Kids 11		No
+live	US | Harbor Kids 2		US | Harbor Kids 12		No
+live	US | Harbor Kids		US | Harbor Kids 2		No
+live	US | Harbor Kids		US | Harbor Kids+		No
+live	US | Tidewater 1		US | Tidewater 2		No
+live	US | Tidewater 4		US | Tidewater 5		No
+live	US | Tidewater 1		US | Tidewater 11		No
+live	US | Tidewater 2		US | Tidewater 12		No
+live	US | Tidewater		US | Tidewater 2		No
+live	US | Tidewater		US | Tidewater+		No
+live	US | Summit Cinema 1		US | Summit Cinema 2		No
+live	US | Summit Cinema 4		US | Summit Cinema 5		No
+live	US | Summit Cinema 1		US | Summit Cinema 11		No
+live	US | Summit Cinema 2		US | Summit Cinema 12		No
+live	US | Summit Cinema		US | Summit Cinema 2		No
+live	US | Summit Cinema		US | Summit Cinema+		No
+live	US | Orbit News		UK | Orbit News		No
+live	US | Orbit News		Orbit News	Canada | Entertainment	No
+live	US | Orbit News (East)		US | Orbit News (West)		No
+live	US | Orbit News		US | Orbit News (West)		No
+live	UK | Orbit News		UK | Orbit News +1		No
+live	US | Orbit News		US | Orbit News (East)		Unsure
+live	US | Orbit News		Orbit News		Unsure
+live	US | Nimbus Sports 1		UK | Nimbus Sports 1		No
+live	US | Nimbus Sports 1		Nimbus Sports 1	Canada | Entertainment	No
+live	US | Nimbus Sports 1 (East)		US | Nimbus Sports 1 (West)		No
+live	US | Nimbus Sports 1		US | Nimbus Sports 1 (West)		No
+live	UK | Nimbus Sports 1		UK | Nimbus Sports 1 +1		No
+live	US | Nimbus Sports 1		US | Nimbus Sports 1 (East)		Unsure
+live	US | Nimbus Sports 1		Nimbus Sports 1		Unsure
+live	US | Harbor Kids		UK | Harbor Kids		No
+live	US | Harbor Kids		Harbor Kids	Canada | Entertainment	No
+live	US | Harbor Kids (East)		US | Harbor Kids (West)		No
+live	US | Harbor Kids		US | Harbor Kids (West)		No
+live	UK | Harbor Kids		UK | Harbor Kids +1		No
+live	US | Harbor Kids		US | Harbor Kids (East)		Unsure
+live	US | Harbor Kids		Harbor Kids		Unsure
+live	US | Lantern Movies		UK | Lantern Movies		No
+live	US | Lantern Movies		Lantern Movies	Canada | Entertainment	No
+live	US | Lantern Movies (East)		US | Lantern Movies (West)		No
+live	US | Lantern Movies		US | Lantern Movies (West)		No
+live	UK | Lantern Movies		UK | Lantern Movies +1		No
+live	US | Lantern Movies		US | Lantern Movies (East)		Unsure
+live	US | Lantern Movies		Lantern Movies		Unsure
+live	OR | EUGENE | NBC - KZZA		US NBC 4 (KZZA) Eugene		Same
+live	OR | EUGENE | NBC - KZZA		US NBC (KZZA-DT) Eugene		Same
+live	OR | EUGENE | NBC - KZZA		US NBC 4 (KZZA) Eugene HD		Same
+live	OR | EUGENE | NBC - KZZA		US NBC 4 (KZZA-DT2) Eugene		No
+live	OR | EUGENE | NBC - KZZA		US NBC 4 (KZZZ) Eugene		No
+live	OH | ZANESVILLE | ABC - WQQB		US ABC 9 (WQQB) Zanesville		Same
+live	OH | ZANESVILLE | ABC - WQQB		US ABC (WQQB-DT) Zanesville		Same
+live	OH | ZANESVILLE | ABC - WQQB		US ABC 9 (WQQB) Zanesville HD		Same
+live	OH | ZANESVILLE | ABC - WQQB		US ABC 9 (WQQB-DT2) Zanesville		No
+live	OH | ZANESVILLE | ABC - WQQB		US ABC 9 (WQQZ) Zanesville		No
+live	TX | EL PASO | CBS - KVVC		US CBS 13 (KVVC) El Paso		Same
+live	TX | EL PASO | CBS - KVVC		US CBS (KVVC-DT) El Paso		Same
+live	TX | EL PASO | CBS - KVVC		US CBS 13 (KVVC) El Paso HD		Same
+live	TX | EL PASO | CBS - KVVC		US CBS 13 (KVVC-DT2) El Paso		No
+live	TX | EL PASO | CBS - KVVC		US CBS 13 (KVVZ) El Paso		No
+live	FL | JACKSONVILLE | FOX - WXXD		US FOX 30 (WXXD) Jacksonville		Same
+live	FL | JACKSONVILLE | FOX - WXXD		US FOX (WXXD-DT) Jacksonville		Same
+live	FL | JACKSONVILLE | FOX - WXXD		US FOX 30 (WXXD) Jacksonville HD		Same
+live	FL | JACKSONVILLE | FOX - WXXD		US FOX 30 (WXXD-DT2) Jacksonville		No
+live	FL | JACKSONVILLE | FOX - WXXD		US FOX 30 (WXXZ) Jacksonville		No
+live	CA | FRESNO | PBS - KQQE		US PBS 18 (KQQE) Fresno		Same
+live	CA | FRESNO | PBS - KQQE		US PBS (KQQE-DT) Fresno		Same
+live	CA | FRESNO | PBS - KQQE		US PBS 18 (KQQE) Fresno HD		Same
+live	CA | FRESNO | PBS - KQQE		US PBS 18 (KQQE-DT2) Fresno		No
+live	CA | FRESNO | PBS - KQQE		US PBS 18 (KQQZ) Fresno		No
+live	NY | ALBANY | CW - WJJF		US CW 23 (WJJF) Albany		Same
+live	NY | ALBANY | CW - WJJF		US CW (WJJF-DT) Albany		Same
+live	NY | ALBANY | CW - WJJF		US CW 23 (WJJF) Albany HD		Same
+live	NY | ALBANY | CW - WJJF		US CW 23 (WJJF-DT2) Albany		No
+live	NY | ALBANY | CW - WJJF		US CW 23 (WJJZ) Albany		No
+live	WI | MADISON | PBS - WHY		US PBS 21 (WHY) Madison		Same
+live	WI | MADISON | PBS - WHY		US PBS (WHY-DT) Madison		Same
+live	WI | MADISON | PBS - WHY		US PBS 21 (WHY) Madison HD		Same
+live	WI | MADISON | PBS - WHY		US PBS 21 (WHY-DT2) Madison		No
+live	WI | MADISON | PBS - WHY		US PBS 21 (WHZ) Madison		No
+live	NV | RENO | NBC - KZZG		US NBC 4 (KZZG) Reno		Same
+live	NV | RENO | NBC - KZZG		US NBC (KZZG-DT) Reno		Same
+live	NV | RENO | NBC - KZZG		US NBC 4 (KZZG) Reno HD		Same
+live	NV | RENO | NBC - KZZG		US NBC 4 (KZZG-DT2) Reno		No
+live	NV | RENO | NBC - KZZG		US NBC 4 (KZZZ) Reno		No
+live	OR | EUGENE | NBC - KZZA		US ABC 9 (KZZA) Eugene		Unsure
+live	US | NBC 4		US | NBC 5		No
+live	US NBC 4 Reno		US NBC 5 Reno		No
+movie	The Glass Orchard - 2019		The Glass Orchard (2019)		Same
+movie	The Glass Orchard - 2019		4K The Glass Orchard (2019)		SameOtherQuality
+movie	The Glass Orchard - 2019		The Glass Orchard - 2019 		Same
+movie	The Glass Orchard - 2019		The Glass Orchard (2005)		No
+movie	The Glass Orchard - 2019		The Glass Orchard 2 (2019)		No
+movie	The Glass Orchard - 2019		The Glass Orchard (2020)		Unsure
+movie	The Glass Orchard - 2019		The Glass Orchard		Unsure
+movie	Paper Lighthouse - 2019		Paper Lighthouse (2019)		Same
+movie	Paper Lighthouse - 2019		4K Paper Lighthouse (2019)		SameOtherQuality
+movie	Paper Lighthouse - 2019		Paper Lighthouse - 2019 		Same
+movie	Paper Lighthouse - 2019		Paper Lighthouse (2005)		No
+movie	Paper Lighthouse - 2019		Paper Lighthouse 2 (2019)		No
+movie	Paper Lighthouse - 2019		Paper Lighthouse (2020)		Unsure
+movie	Paper Lighthouse - 2019		Paper Lighthouse		Unsure
+movie	Seven Quiet Rivers - 2019		Seven Quiet Rivers (2019)		Same
+movie	Seven Quiet Rivers - 2019		4K Seven Quiet Rivers (2019)		SameOtherQuality
+movie	Seven Quiet Rivers - 2019		Seven Quiet Rivers - 2019 		Same
+movie	Seven Quiet Rivers - 2019		Seven Quiet Rivers (2005)		No
+movie	Seven Quiet Rivers - 2019		Seven Quiet Rivers 2 (2019)		No
+movie	Seven Quiet Rivers - 2019		Seven Quiet Rivers (2020)		Unsure
+movie	Seven Quiet Rivers - 2019		Seven Quiet Rivers		Unsure
+movie	Midnight Ledger - 2019		Midnight Ledger (2019)		Same
+movie	Midnight Ledger - 2019		4K Midnight Ledger (2019)		SameOtherQuality
+movie	Midnight Ledger - 2019		Midnight Ledger - 2019 		Same
+movie	Midnight Ledger - 2019		Midnight Ledger (2005)		No
+movie	Midnight Ledger - 2019		Midnight Ledger 2 (2019)		No
+movie	Midnight Ledger - 2019		Midnight Ledger (2020)		Unsure
+movie	Midnight Ledger - 2019		Midnight Ledger		Unsure
+movie	Copper Sky - 2019		Copper Sky (2019)		Same
+movie	Copper Sky - 2019		4K Copper Sky (2019)		SameOtherQuality
+movie	Copper Sky - 2019		Copper Sky - 2019 		Same
+movie	Copper Sky - 2019		Copper Sky (2005)		No
+movie	Copper Sky - 2019		Copper Sky 2 (2019)		No
+movie	Copper Sky - 2019		Copper Sky (2020)		Unsure
+movie	Copper Sky - 2019		Copper Sky		Unsure
+movie	A Door in Winter - 2019		A Door in Winter (2019)		Same
+movie	A Door in Winter - 2019		4K A Door in Winter (2019)		SameOtherQuality
+movie	A Door in Winter - 2019		A Door in Winter - 2019 		Same
+movie	A Door in Winter - 2019		A Door in Winter (2005)		No
+movie	A Door in Winter - 2019		A Door in Winter 2 (2019)		No
+movie	A Door in Winter - 2019		A Door in Winter (2020)		Unsure
+movie	A Door in Winter - 2019		A Door in Winter		Unsure
+movie	The Last Ferry - 2019		The Last Ferry (2019)		Same
+movie	The Last Ferry - 2019		4K The Last Ferry (2019)		SameOtherQuality
+movie	The Last Ferry - 2019		The Last Ferry - 2019 		Same
+movie	The Last Ferry - 2019		The Last Ferry (2005)		No
+movie	The Last Ferry - 2019		The Last Ferry 2 (2019)		No
+movie	The Last Ferry - 2019		The Last Ferry (2020)		Unsure
+movie	The Last Ferry - 2019		The Last Ferry		Unsure
+movie	Orchid Run - 2019		Orchid Run (2019)		Same
+movie	Orchid Run - 2019		4K Orchid Run (2019)		SameOtherQuality
+movie	Orchid Run - 2019		Orchid Run - 2019 		Same
+movie	Orchid Run - 2019		Orchid Run (2005)		No
+movie	Orchid Run - 2019		Orchid Run 2 (2019)		No
+movie	Orchid Run - 2019		Orchid Run (2020)		Unsure
+movie	Orchid Run - 2019		Orchid Run		Unsure
+movie	Le Déluge - 2019		Le Déluge (2019)		Same
+movie	Le Déluge - 2019		4K Le Déluge (2019)		SameOtherQuality
+movie	Le Déluge - 2019		Le Déluge - 2019 		Same
+movie	Le Déluge - 2019		Le Déluge (2005)		No
+movie	Le Déluge - 2019		Le Déluge 2 (2019)		No
+movie	Le Déluge - 2019		Le Déluge (2020)		Unsure
+movie	Le Déluge - 2019		Le Déluge		Unsure
+movie	Fox & Hound Hotel - 2019		Fox & Hound Hotel (2019)		Same
+movie	Fox & Hound Hotel - 2019		4K Fox & Hound Hotel (2019)		SameOtherQuality
+movie	Fox & Hound Hotel - 2019		Fox & Hound Hotel - 2019 		Same
+movie	Fox & Hound Hotel - 2019		Fox & Hound Hotel (2005)		No
+movie	Fox & Hound Hotel - 2019		Fox & Hound Hotel 2 (2019)		No
+movie	Fox & Hound Hotel - 2019		Fox & Hound Hotel (2020)		Unsure
+movie	Fox & Hound Hotel - 2019		Fox & Hound Hotel		Unsure
+series	Harbor Street		Harbor Street (2016)		Unsure
+series	Harbor Street		Harbor Street		Same
+series	Harbor Street (2016)		Harbor Street (2016)		Same
+series	Harbor Street (2016) (US)		Harbor Street (2016) (UK)		No
+series	Harbor Street (2005)		Harbor Street (2016)		No
+series	Harbor Street		Harbor Street: Reunion		No
+series	The Cartographers		The Cartographers (2016)		Unsure
+series	The Cartographers		The Cartographers		Same
+series	The Cartographers (2016)		The Cartographers (2016)		Same
+series	The Cartographers (2016) (US)		The Cartographers (2016) (UK)		No
+series	The Cartographers (2005)		The Cartographers (2016)		No
+series	The Cartographers		The Cartographers: Reunion		No
+series	Night Shift Bakery		Night Shift Bakery (2016)		Unsure
+series	Night Shift Bakery		Night Shift Bakery		Same
+series	Night Shift Bakery (2016)		Night Shift Bakery (2016)		Same
+series	Night Shift Bakery (2016) (US)		Night Shift Bakery (2016) (UK)		No
+series	Night Shift Bakery (2005)		Night Shift Bakery (2016)		No
+series	Night Shift Bakery		Night Shift Bakery: Reunion		No
+series	Signal Fire		Signal Fire (2016)		Unsure
+series	Signal Fire		Signal Fire		Same
+series	Signal Fire (2016)		Signal Fire (2016)		Same
+series	Signal Fire (2016) (US)		Signal Fire (2016) (UK)		No
+series	Signal Fire (2005)		Signal Fire (2016)		No
+series	Signal Fire		Signal Fire: Reunion		No
+series	Dr. Vale		Dr. Vale (2016)		Unsure
+series	Dr. Vale		Dr. Vale		Same
+series	Dr. Vale (2016)		Dr. Vale (2016)		Same
+series	Dr. Vale (2016) (US)		Dr. Vale (2016) (UK)		No
+series	Dr. Vale (2005)		Dr. Vale (2016)		No
+series	Dr. Vale		Dr. Vale: Reunion		No
+series	Island Vets		Island Vets (2016)		Unsure
+series	Island Vets		Island Vets		Same
+series	Island Vets (2016)		Island Vets (2016)		Same
+series	Island Vets (2016) (US)		Island Vets (2016) (UK)		No
+series	Island Vets (2005)		Island Vets (2016)		No
+series	Island Vets		Island Vets: Reunion		No

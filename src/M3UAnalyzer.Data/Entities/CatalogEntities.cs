@@ -104,6 +104,17 @@ public sealed class ItemDerivedEntity
     public string? RegionTags { get; set; }
 }
 
+/// <summary>A person's answer about whether two works of two sources are the same. Keys come from their names.</summary>
+public sealed class MatchDecisionEntity
+{
+    public long Id { get; set; }
+    public string SourceAId { get; set; } = string.Empty;
+    public string SourceBId { get; set; } = string.Empty;
+    public string KeyA { get; set; } = string.Empty;
+    public string KeyB { get; set; } = string.Empty;
+    public bool Confirmed { get; set; }
+}
+
 public sealed class EpisodeEntity
 {
     public long Id { get; set; }

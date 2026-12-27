@@ -10,4 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\M3UAnalyzer.Analysis\M3UAnalyzer.Analysis.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Fixtures\matching\**\*" LinkBase="Fixtures\matching" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

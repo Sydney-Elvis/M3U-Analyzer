@@ -38,7 +38,10 @@ public sealed class BrowseQueryTests
 
         var all = await queries.QueryAsync(new CatalogQuery(snapshot), CancellationToken.None);
         Assert.AreEqual(20, all.TotalCount);
-        CollectionAssert.AreEqual(Enumerable.Range(0, 20).ToArray(), all.Items.Select(static i => i.Ordinal).ToArray());
+        var expected = all.Items
+            .OrderBy(static i => i.ContentType).ThenBy(static i => i.Ordinal)
+            .Select(static i => i.Ordinal).ToArray();
+        CollectionAssert.AreEqual(expected, all.Items.Select(static i => i.Ordinal).ToArray(), "live, then movies, then series, each in the provider's order");
 
         var movies = await queries.QueryAsync(new CatalogQuery(snapshot, ContentType.Vod), CancellationToken.None);
         Assert.AreEqual(3, movies.TotalCount);

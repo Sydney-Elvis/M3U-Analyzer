@@ -262,6 +262,42 @@ namespace M3UAnalyzer.Data.Migrations
                     b.ToTable("ItemGroups", (string)null);
                 });
 
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.MatchDecisionEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Confirmed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("KeyA")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KeyB")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceAId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceBId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceBId");
+
+                    b.HasIndex("SourceAId", "SourceBId");
+
+                    b.ToTable("MatchDecisions", (string)null);
+                });
+
             modelBuilder.Entity("M3UAnalyzer.Data.Entities.SeriesEpisodeLoadEntity", b =>
                 {
                     b.Property<long>("SeriesItemId")
@@ -478,6 +514,21 @@ namespace M3UAnalyzer.Data.Migrations
                     b.HasOne("M3UAnalyzer.Data.Entities.ItemEntity", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.MatchDecisionEntity", b =>
+                {
+                    b.HasOne("M3UAnalyzer.Data.Entities.SourceEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SourceAId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("M3UAnalyzer.Data.Entities.SourceEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SourceBId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

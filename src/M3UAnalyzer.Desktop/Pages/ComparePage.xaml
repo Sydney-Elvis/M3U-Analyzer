@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
+             xmlns:sources="clr-namespace:M3UAnalyzer.Domain.Sources;assembly=M3UAnalyzer.Domain"
+             x:Class="M3UAnalyzer.Desktop.Pages.ComparePage"
+             x:DataType="vm:CompareViewModel">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16" RowSpacing="12">
+        <Border Style="{StaticResource Card}">
+            <Grid ColumnDefinitions="220,Auto,220,Auto,Auto,Auto,*" ColumnSpacing="8">
+                <Picker Title="First source" ItemsSource="{Binding Sources}" SelectedItem="{Binding SourceA}"
+                        ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+                <Label Grid.Column="1" Text="with" VerticalOptions="Center" />
+                <Picker Grid.Column="2" Title="Second source" ItemsSource="{Binding Sources}" SelectedItem="{Binding SourceB}"
+                        ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+                <Button Grid.Column="3" Text="Compare" Command="{Binding CompareCommand}" />
+                <Button Grid.Column="4" Text="Export CSV" Command="{Binding ExportCommand}" />
+                <ActivityIndicator Grid.Column="5" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <Label Grid.Column="6" Text="{Binding Status}" VerticalOptions="Center" FontSize="12" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="3*,2*" ColumnSpacing="12">
+            <Border Style="{StaticResource Card}" Padding="0" VerticalOptions="Start">
+                <VerticalStackLayout>
+                    <Grid ColumnDefinitions="*,*,*,*,*,*" ColumnSpacing="8" Style="{StaticResource HeaderRow}">
+                        <Label Text="Totals" FontAttributes="Bold" />
+                        <Label Grid.Column="1" Text="Same" FontAttributes="Bold" />
+                        <Label Grid.Column="2" Text="Other quality" FontAttributes="Bold" />
+                        <Label Grid.Column="3" Text="Unsure" FontAttributes="Bold" />
+                        <Label Grid.Column="4" Text="{Binding OnlyAHeading}" FontAttributes="Bold" />
+                        <Label Grid.Column="5" Text="{Binding OnlyBHeading}" FontAttributes="Bold" />
+                    </Grid>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Summary}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SummaryRow">
+                                <Grid ColumnDefinitions="*,*,*,*,*,*" ColumnSpacing="8" Padding="8,4"
+                                      BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
+                                    <Label Text="{Binding Label}" />
+                                    <Label Grid.Column="1" Text="{Binding Same}" />
+                                    <Label Grid.Column="2" Text="{Binding OtherQuality}" />
+                                    <Label Grid.Column="3" Text="{Binding Unsure}" />
+                                    <Label Grid.Column="4" Text="{Binding OnlyA}" />
+                                    <Label Grid.Column="5" Text="{Binding OnlyB}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0" VerticalOptions="Start">
+                <VerticalStackLayout>
+                    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8" Style="{StaticResource HeaderRow}">
+                        <Label Text="Account and advertised quality" FontAttributes="Bold" />
+                        <Label Grid.Column="1" Text="{Binding NameA}" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                        <Label Grid.Column="2" Text="{Binding NameB}" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                    </Grid>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Facts}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FactRow">
+                                    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8" Padding="8,3"
+                                          BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
+                                        <Label Text="{Binding Label}" />
+                                        <Label Grid.Column="1" Text="{Binding A}" />
+                                        <Label Grid.Column="2" Text="{Binding B}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid ColumnDefinitions="180,220,*" ColumnSpacing="8" Padding="10">
+                    <Picker ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" />
+                    <Picker Grid.Column="1" ItemsSource="{Binding Results}" SelectedItem="{Binding Result}" />
+                    <Entry Grid.Column="2" Placeholder="Search names" Text="{Binding SearchText}" ClearButtonVisibility="WhileEditing" />
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="110,200,*,*,80,80" ColumnSpacing="8" Style="{StaticResource HeaderRow}">
+                    <Label Text="Kind" FontAttributes="Bold" />
+                    <Label Grid.Column="1" Text="Result" FontAttributes="Bold" />
+                    <Label Grid.Column="2" Text="{Binding NameA}" FontAttributes="Bold" />
+                    <Label Grid.Column="3" Text="{Binding NameB}" FontAttributes="Bold" />
+                    <Label Grid.Column="4" Text="Quality 1" FontAttributes="Bold" />
+                    <Label Grid.Column="5" Text="Quality 2" FontAttributes="Bold" />
+                </Grid>
+                <CollectionView Grid.Row="2" ItemsSource="{Binding Matches}" SelectionMode="Single" SelectedItem="{Binding Selected}">
+                    <CollectionView.EmptyView>
+                        <Label Text="Nothing to show." Padding="8" />
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MatchRow">
+                            <Grid ColumnDefinitions="110,200,*,*,80,80" ColumnSpacing="8" Padding="8,0" HeightRequest="34"
+                                  BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
+                                <Label Text="{Binding Kind}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding Result}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="{Binding NameA}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                <Label Grid.Column="3" Text="{Binding NameB}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                <Label Grid.Column="4" Text="{Binding QualityA}" VerticalOptions="Center" />
+                                <Label Grid.Column="5" Text="{Binding QualityB}" VerticalOptions="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource Card}">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+                <Label Text="{Binding SelectedReason}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Same" Command="{Binding ConfirmCommand}" />
+                <Button Grid.Column="2" Text="Not the same" Command="{Binding RejectCommand}" />
+                <Button Grid.Column="3" Text="Forget answer" Command="{Binding ForgetCommand}" />
+                <Button Grid.Column="4" Text="Forget all" Clicked="OnForgetAll" />
+                <Button Grid.Column="5" Text="Previous" Command="{Binding PreviousPageCommand}" />
+                <Label Grid.Column="6" Text="{Binding PageText}" VerticalOptions="Center" />
+                <Button Grid.Column="7" Text="Next" Command="{Binding NextPageCommand}" />
+            </Grid>
+        </Border>
+    </Grid>
+</ContentPage>

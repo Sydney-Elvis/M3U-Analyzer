@@ -17,7 +17,7 @@ public sealed record CatalogQuery(
     int Page = 1,
     int PageSize = 200);
 
-public sealed record CatalogListItem(long ItemId, int Ordinal, ContentType ContentType, string DisplayTitle, string GroupNames, string? TvgId, VideoQuality Quality);
+public sealed record CatalogListItem(long ItemId, int Ordinal, ContentType ContentType, string DisplayTitle, string GroupNames, string? TvgId, VideoQuality Quality, bool Shaded = false);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int PageSize);
 

@@ -8,7 +8,7 @@ using M3UAnalyzer.Domain.Sources;
 
 namespace M3UAnalyzer.Application.ViewModels;
 
-public sealed record SourceRow(string Id, string Name, string Location, string LastImport, bool HasLogin);
+public sealed record SourceRow(string Id, string Name, string Location, string LastImport, bool HasLogin, bool Shaded = false);
 
 /// <summary>Add, import and delete sources. Logins stay in <see cref="SessionConnections"/>.</summary>
 public sealed class SourcesViewModel : ObservableObject
@@ -164,7 +164,7 @@ public sealed class SourcesViewModel : ObservableObject
                 }
             }
 
-            Sources.Add(new SourceRow(source.Id, source.Name, source.DisplayLocation, text, _session.TryGet(source.Id, out _)));
+            Sources.Add(new SourceRow(source.Id, source.Name, source.DisplayLocation, text, _session.TryGet(source.Id, out _), Sources.Count % 2 == 1));
         }
     }
 

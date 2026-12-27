@@ -11,10 +11,12 @@
                     ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
             <Label Text="{Binding Status}" VerticalOptions="Center" />
         </HorizontalStackLayout>
-        <CollectionView Grid.Row="1" ItemsSource="{Binding Rows}">
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
+        <CollectionView ItemsSource="{Binding Rows}">
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:ReportRow">
-                    <Grid ColumnDefinitions="260,160,*,*" ColumnSpacing="12" Padding="0,8">
+                    <Grid ColumnDefinitions="260,160,*,*" ColumnSpacing="12" Padding="12,10"
+                          BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
                         <Label Text="{Binding Title}" FontAttributes="Bold" />
                         <Label Grid.Column="1" Text="{Binding Value}" FontSize="16" />
                         <Label Grid.Column="2" Text="{Binding Definition}" Opacity="0.7" />
@@ -23,5 +25,6 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+        </Border>
     </Grid>
 </ContentPage>

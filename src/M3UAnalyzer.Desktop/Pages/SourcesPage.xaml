@@ -12,13 +12,15 @@
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
         </HorizontalStackLayout>
 
-        <CollectionView Grid.Row="1" ItemsSource="{Binding Sources}">
+        <Border Grid.Row="1" Style="{StaticResource Card}">
+        <CollectionView ItemsSource="{Binding Sources}">
             <CollectionView.EmptyView>
                 <Label Text="No sources yet. Add one on the right, or load your .env file." />
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="vm:SourceRow">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="0,8">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="12,10"
+                          BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
                         <VerticalStackLayout>
                             <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="16" />
                             <Label Text="{Binding Location}" Opacity="0.7" />
@@ -30,10 +32,12 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+        </Border>
 
-        <ScrollView Grid.Column="1" Grid.RowSpan="2">
+        <Border Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource Card}" Padding="16">
+        <ScrollView>
             <VerticalStackLayout Spacing="8">
-                <Label Text="Add a source" FontAttributes="Bold" FontSize="16" />
+                <Label Text="Add a source" Style="{StaticResource Title}" />
                 <Label Text="Logins are kept only while the app is open." Opacity="0.7" />
                 <Entry Placeholder="Name you want to see" Text="{Binding Name}" />
                 <Picker ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" />
@@ -57,6 +61,7 @@
                 <Label Text="{Binding EnvFile, StringFormat='.env file: {0}'}" Opacity="0.7" FontSize="12" />
             </VerticalStackLayout>
         </ScrollView>
+        </Border>
 
         <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Status}" />
     </Grid>

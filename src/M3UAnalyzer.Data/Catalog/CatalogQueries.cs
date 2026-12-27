@@ -27,7 +27,10 @@ public sealed class CatalogQueries(string connectionString)
 
         await using var select = connection.CreateCommand();
         var selectWhere = BuildWhere(query, select);
-        var order = query.Sort == CatalogSort.Title ? "i.DisplayTitle COLLATE NOCASE, i.Ordinal" : "i.Ordinal";
+        // Each section numbers its entries from zero, so type comes first or the sections interleave.
+        var order = query.Sort == CatalogSort.Title
+            ? "i.DisplayTitle COLLATE NOCASE, i.Ordinal"
+            : "CASE i.ContentType WHEN 'Live' THEN 0 WHEN 'Vod' THEN 1 WHEN 'Series' THEN 2 ELSE 3 END, i.Ordinal";
         select.CommandText = $"""
             SELECT i.Id, i.Ordinal, i.ContentType, i.DisplayTitle,
                    COALESCE((SELECT group_concat(g.RawName, ' | ') FROM ItemGroups ig JOIN CatalogGroups g ON g.Id = ig.GroupId WHERE ig.ItemId = i.Id), ''),
@@ -51,7 +54,8 @@ public sealed class CatalogQueries(string connectionString)
                 reader.GetString(3),
                 reader.GetString(4),
                 Text(reader, 5),
-                Quality(reader, 6)));
+                Quality(reader, 6),
+                items.Count % 2 == 1));
         }
 
         return new PagedResult<CatalogListItem>(items, total, page, size);

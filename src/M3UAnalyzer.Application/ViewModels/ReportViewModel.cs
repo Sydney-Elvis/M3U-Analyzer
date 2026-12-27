@@ -7,7 +7,7 @@ using M3UAnalyzer.Domain.Sources;
 
 namespace M3UAnalyzer.Application.ViewModels;
 
-public sealed record ReportRow(string Title, string Value, string Definition, string Samples);
+public sealed record ReportRow(string Title, string Value, string Definition, string Samples, bool Shaded);
 
 /// <summary>Overview and quality findings of one source.</summary>
 public sealed class ReportViewModel(SourceRepository sources, ReportService reports) : ObservableObject
@@ -107,12 +107,12 @@ public sealed class ReportViewModel(SourceRepository sources, ReportService repo
             Rows.Clear();
             foreach (var card in report.Overview.Sections.Concat(report.Overview.Account))
             {
-                Rows.Add(new ReportRow(card.Title, card.Value.Text, card.Definition, card.Value.Detail ?? string.Empty));
+                Rows.Add(new ReportRow(card.Title, card.Value.Text, card.Definition, card.Value.Detail ?? string.Empty, Rows.Count % 2 == 1));
             }
 
             foreach (var finding in report.Findings)
             {
-                Rows.Add(new ReportRow(finding.Title, Value(finding), finding.Definition, string.Join("\n", finding.Samples)));
+                Rows.Add(new ReportRow(finding.Title, Value(finding), finding.Definition, string.Join("\n", finding.Samples), Rows.Count % 2 == 1));
             }
 
             Status = report.Overview.Freshness;

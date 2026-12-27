@@ -1,4 +1,5 @@
 using M3UAnalyzer.Application;
+using M3UAnalyzer.Application.ViewModels;
 using M3UAnalyzer.Desktop.Pages;
 
 namespace M3UAnalyzer.Desktop;
@@ -23,7 +24,15 @@ public static class MauiProgram
         builder.Services.AddSingleton<SourcesPage>();
         builder.Services.AddSingleton<BrowsePage>();
         builder.Services.AddSingleton<OverviewPage>();
+        builder.Services.AddSingleton<ComparePage>();
         var app = builder.Build();
+
+        // Exports go somewhere easy to find, unless the app is being tried with another data folder.
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            app.Services.GetRequiredService<CompareViewModel>().ExportFolder =
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "M3UAnalyzer");
+        }
 
         // The database must be ready before any page asks for it.
         Task.Run(() => app.Services.StartAnalyzerAsync(CancellationToken.None)).GetAwaiter().GetResult();
