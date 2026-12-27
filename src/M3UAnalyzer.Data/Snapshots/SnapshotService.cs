@@ -72,6 +72,14 @@ public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> context
         return id;
     }
 
+    public async Task<bool> HasItemsAsync(string snapshotId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(snapshotId);
+
+        await using var db = contextFactory.CreateDbContext();
+        return await db.Items.AnyAsync(item => item.SnapshotId == snapshotId, cancellationToken);
+    }
+
     public async Task<SnapshotStatus> FinishAsync(string snapshotId, SnapshotFinish finish, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(snapshotId);
@@ -215,6 +223,12 @@ public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> context
         ArgumentNullException.ThrowIfNull(db);
         ArgumentException.ThrowIfNullOrWhiteSpace(snapshotId);
 
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM ItemSearch WHERE rowid IN (SELECT Id FROM Items WHERE SnapshotId = {snapshotId});",
+            cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM ItemDerived WHERE SnapshotId = {snapshotId};",
+            cancellationToken);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM ItemGroups WHERE ItemId IN (SELECT Id FROM Items WHERE SnapshotId = {snapshotId});",
             cancellationToken);

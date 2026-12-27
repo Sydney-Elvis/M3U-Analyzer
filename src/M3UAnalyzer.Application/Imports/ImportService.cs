@@ -1,4 +1,5 @@
 using System.Reflection;
+using M3UAnalyzer.Application.Catalog;
 using M3UAnalyzer.Data;
 using M3UAnalyzer.Data.Snapshots;
 using M3UAnalyzer.Domain.Imports;
@@ -12,7 +13,7 @@ namespace M3UAnalyzer.Application.Imports;
 /// <summary>Result of one import. <see cref="Error"/> is safe to show.</summary>
 public sealed record ImportResult(string SnapshotId, SnapshotStatus Status, string? Error);
 
-public sealed class ImportService(AppPaths paths, SnapshotService snapshots, ISourceFetcher fetcher, M3uImporter playlistImporter, XtreamImporter xtreamImporter)
+public sealed class ImportService(AppPaths paths, SnapshotService snapshots, ISourceFetcher fetcher, M3uImporter playlistImporter, XtreamImporter xtreamImporter, CatalogIndexer indexer)
 {
     private const string CoreReferenceKey = "M3UndleCoreRef";
 
@@ -36,8 +37,18 @@ public sealed class ImportService(AppPaths paths, SnapshotService snapshots, ISo
             var snapshotId = await snapshots.BeginAsync(sourceId, coreReference, RulesVersion, cancellationToken);
 
             var finish = await RunImportAsync(snapshotId, connection, progress, cancellationToken);
+            // An empty answer is usually an expired account or an error page. Failing keeps the last good catalog.
+            if (finish is { Cancelled: false, FatalError: null } && !await snapshots.HasItemsAsync(snapshotId, CancellationToken.None))
+            {
+                finish = finish with { FatalError = "The source returned no channels, movies or series." };
+            }
+
             var status = await snapshots.FinishAsync(snapshotId, finish, CancellationToken.None);
             await snapshots.ApplyRetentionAsync(sourceId, SnapshotsToKeep, CancellationToken.None);
+            if (status is SnapshotStatus.Complete or SnapshotStatus.Partial)
+            {
+                await indexer.EnsureAsync(snapshotId, progress, CancellationToken.None);
+            }
 
             var error = status switch
             {

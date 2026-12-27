@@ -7,6 +7,13 @@
             "command": "dotnet",
             "args": ["build", "${workspaceFolder}/tools/M3UAnalyzer.Trial/M3UAnalyzer.Trial.csproj"],
             "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "build app",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/src/M3UAnalyzer.Desktop/M3UAnalyzer.Desktop.csproj"],
+            "problemMatcher": "$msCompile"
         }
     ]
 }

@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          # 11 builds M3Undle.Core; 10 runs this repository's tests.
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Get M3Undle.Core
+        shell: bash
+        run: bash scripts/setup-core.sh
+      - name: Test
+        run: dotnet test --solution M3UAnalyzer.slnx
+      - name: Install MAUI (Mac)
+        if: runner.os == 'macOS'
+        run: dotnet workload install maui
+      - name: Build the app
+        run: dotnet build src/M3UAnalyzer.Desktop/M3UAnalyzer.Desktop.csproj

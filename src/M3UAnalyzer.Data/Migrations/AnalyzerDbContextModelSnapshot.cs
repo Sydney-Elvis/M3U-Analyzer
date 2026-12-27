@@ -126,6 +126,49 @@ namespace M3UAnalyzer.Data.Migrations
                     b.ToTable("ImportWarnings", (string)null);
                 });
 
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.ItemDerivedEntity", b =>
+                {
+                    b.Property<long>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BaseKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Feed")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Quality")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RegionTags")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RulesVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SnapshotId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("TimeShiftHours")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("SnapshotId", "Quality");
+
+                    b.ToTable("ItemDerived", (string)null);
+                });
+
             modelBuilder.Entity("M3UAnalyzer.Data.Entities.ItemEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -192,6 +235,8 @@ namespace M3UAnalyzer.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SnapshotId", "ContentType");
+
+                    b.HasIndex("SnapshotId", "Ordinal");
 
                     b.HasIndex("SnapshotId", "ProviderItemId");
 
@@ -400,6 +445,15 @@ namespace M3UAnalyzer.Data.Migrations
                     b.HasOne("M3UAnalyzer.Data.Entities.SnapshotEntity", null)
                         .WithMany()
                         .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.ItemDerivedEntity", b =>
+                {
+                    b.HasOne("M3UAnalyzer.Data.Entities.ItemEntity", null)
+                        .WithOne()
+                        .HasForeignKey("M3UAnalyzer.Data.Entities.ItemDerivedEntity", "ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

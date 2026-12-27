@@ -17,6 +17,7 @@ public sealed class ArchitectureRulesTests
         ["M3UAnalyzer.Analysis"] = ["M3UAnalyzer.Domain"],
         ["M3UAnalyzer.Data"] = ["M3UAnalyzer.Domain"],
         ["M3UAnalyzer.Application"] = ["M3UAnalyzer.Analysis", "M3UAnalyzer.Data", "M3UAnalyzer.Domain", "M3UAnalyzer.Ingestion"],
+        ["M3UAnalyzer.Desktop"] = ["M3UAnalyzer.Application"],
         ["M3UAnalyzer.TestSupport"] = ["M3UAnalyzer.Domain"],
     };
 
@@ -27,6 +28,7 @@ public sealed class ArchitectureRulesTests
         ["M3UAnalyzer.Analysis"] = [],
         ["M3UAnalyzer.Data"] = ["Microsoft.Data.Sqlite", "Microsoft.EntityFrameworkCore.Design", "Microsoft.EntityFrameworkCore.Sqlite", "SQLitePCLRaw.lib.e_sqlite3"],
         ["M3UAnalyzer.Application"] = [],
+        ["M3UAnalyzer.Desktop"] = ["Microsoft.Maui.Controls"],
         ["M3UAnalyzer.TestSupport"] = [],
     };
 

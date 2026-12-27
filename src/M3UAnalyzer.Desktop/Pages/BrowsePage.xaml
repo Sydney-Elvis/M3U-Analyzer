@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
+             xmlns:sources="clr-namespace:M3UAnalyzer.Domain.Sources;assembly=M3UAnalyzer.Domain"
+             xmlns:catalog="clr-namespace:M3UAnalyzer.Data.Catalog;assembly=M3UAnalyzer.Data"
+             xmlns:pages="clr-namespace:M3UAnalyzer.Desktop.Pages"
+             x:Class="M3UAnalyzer.Desktop.Pages.BrowsePage"
+             x:DataType="vm:BrowseViewModel">
+    <ContentPage.Resources>
+        <pages:CatalogValueConverter x:Key="Show" />
+    </ContentPage.Resources>
+    <Grid ColumnDefinitions="300,*,320" RowDefinitions="Auto,*,Auto" Padding="12" ColumnSpacing="12" RowSpacing="8">
+        <Grid Grid.ColumnSpan="3" ColumnDefinitions="200,140,140,*,Auto,Auto" ColumnSpacing="8">
+            <Picker Title="Source" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}"
+                    ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+            <Picker Grid.Column="1" ItemsSource="{Binding Types}" SelectedItem="{Binding Type}" />
+            <Picker Grid.Column="2" ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality}" />
+            <Entry Grid.Column="3" Placeholder="Search names and groups" Text="{Binding SearchText}" TextChanged="OnSearchChanged"
+                   ReturnCommand="{Binding SearchCommand}" ClearButtonVisibility="WhileEditing" />
+            <CheckBox Grid.Column="4" IsChecked="{Binding SortByTitle}" />
+            <Label Grid.Column="5" Text="Sort by name" VerticalOptions="Center" />
+        </Grid>
+
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="4">
+            <Entry Placeholder="Find a group" Text="{Binding GroupSearchText}" ClearButtonVisibility="WhileEditing" />
+            <HorizontalStackLayout Grid.Row="1" Spacing="4">
+                <CheckBox IsChecked="{Binding HideSelected}" />
+                <Label Text="Hide ticked" VerticalOptions="Center" />
+                <Button Text="Untick all" Command="{Binding ClearGroupsCommand}" />
+                <Label Text="{Binding SelectedGroupCount, StringFormat='{0} ticked'}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <CollectionView Grid.Row="2" ItemsSource="{Binding Groups}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GroupRow">
+                        <Grid ColumnDefinitions="Auto,*" HeightRequest="44">
+                            <CheckBox IsChecked="{Binding IsSelected}" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                <Label Text="{Binding Name}" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Detail}" FontSize="11" Opacity="0.7" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="*,80,72,*" ColumnSpacing="8" Padding="8,0">
+                <Label Text="Name" FontAttributes="Bold" />
+                <Label Grid.Column="1" Text="Type" FontAttributes="Bold" />
+                <Label Grid.Column="2" Text="Quality" FontAttributes="Bold" />
+                <Label Grid.Column="3" Text="Group" FontAttributes="Bold" />
+            </Grid>
+            <CollectionView x:Name="ItemList" Grid.Row="1" ItemsSource="{Binding Items}" SelectionMode="Single" SelectedItem="{Binding SelectedItem}">
+                <CollectionView.EmptyView>
+                    <Label Text="Nothing matches." Padding="8" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="catalog:CatalogListItem">
+                        <Grid ColumnDefinitions="*,80,72,*" ColumnSpacing="8" Padding="8,0" HeightRequest="32">
+                            <Label Text="{Binding DisplayTitle}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding ContentType, Converter={StaticResource Show}}" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="{Binding Quality, Converter={StaticResource Show}}" VerticalOptions="Center" />
+                            <Label Grid.Column="3" Text="{Binding GroupNames}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <CollectionView Grid.Row="1" Grid.Column="2" ItemsSource="{Binding Detail}">
+            <CollectionView.EmptyView>
+                <Label Text="Choose an entry to see what the provider sent." />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:DetailLine">
+                    <VerticalStackLayout Padding="0,4">
+                        <Label Text="{Binding Label}" FontSize="11" Opacity="0.7" />
+                        <Label Text="{Binding Value}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Label Grid.Row="2" Text="{Binding Status}" VerticalOptions="Center" />
+        <HorizontalStackLayout Grid.Row="2" Grid.Column="1" Spacing="12" HorizontalOptions="Center">
+            <Button Text="Previous" Command="{Binding PreviousPageCommand}" />
+            <Label Text="{Binding PageText}" VerticalOptions="Center" />
+            <Button Text="Next" Command="{Binding NextPageCommand}" />
+        </HorizontalStackLayout>
+    </Grid>
+</ContentPage>

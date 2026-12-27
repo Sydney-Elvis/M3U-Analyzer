@@ -38,6 +38,8 @@ Enforced by tests in tests/M3UAnalyzer.Application.Tests/Architecture.
 - Test:   dotnet test --project tests/<Name>.Tests/<Name>.Tests.csproj
 - Filter: dotnet test --project tests/<Name>.Tests/<Name>.Tests.csproj --filter "FullyQualifiedName~<Class>"
 - All:    dotnet test --solution M3UAnalyzer.slnx
+- App:    dotnet build src/M3UAnalyzer.Desktop/M3UAnalyzer.Desktop.csproj
+  (Windows needs no MAUI workload; a Mac needs `dotnet workload install maui`).
 - `dotnet test <path>` without --project / --solution fails on this SDK.
 - Domain-only cards: build and test only the Domain projects.
 

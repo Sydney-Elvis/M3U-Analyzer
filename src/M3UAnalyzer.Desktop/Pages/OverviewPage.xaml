@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
+             xmlns:sources="clr-namespace:M3UAnalyzer.Domain.Sources;assembly=M3UAnalyzer.Domain"
+             x:Class="M3UAnalyzer.Desktop.Pages.OverviewPage"
+             x:DataType="vm:ReportViewModel">
+    <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="8">
+        <HorizontalStackLayout Spacing="12">
+            <Picker Title="Source" WidthRequest="220" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}"
+                    ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+            <Label Text="{Binding Status}" VerticalOptions="Center" />
+        </HorizontalStackLayout>
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Rows}">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReportRow">
+                    <Grid ColumnDefinitions="260,160,*,*" ColumnSpacing="12" Padding="0,8">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                        <Label Grid.Column="1" Text="{Binding Value}" FontSize="16" />
+                        <Label Grid.Column="2" Text="{Binding Definition}" Opacity="0.7" />
+                        <Label Grid.Column="3" Text="{Binding Samples}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

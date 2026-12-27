@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="M3UAnalyzer.Desktop.csproj" />
+  <Project Path="../M3UAnalyzer.Application/M3UAnalyzer.Application.csproj" />
+  <Project Path="../M3UAnalyzer.Analysis/M3UAnalyzer.Analysis.csproj" />
+  <Project Path="../M3UAnalyzer.Data/M3UAnalyzer.Data.csproj" />
+  <Project Path="../M3UAnalyzer.Domain/M3UAnalyzer.Domain.csproj" />
+  <Project Path="../M3UAnalyzer.Ingestion/M3UAnalyzer.Ingestion.csproj" />
+</Solution>

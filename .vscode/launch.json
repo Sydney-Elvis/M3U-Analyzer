@@ -2,6 +2,23 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "App: practice data",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build app",
+            "program": "${workspaceFolder}/src/M3UAnalyzer.Desktop/bin/Debug/net10.0-windows10.0.19041.0/M3UAnalyzer.Desktop.exe",
+            "env": { "M3UANALYZER_DATA": "${workspaceFolder}/data/trial" },
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "App: my providers",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build app",
+            "program": "${workspaceFolder}/src/M3UAnalyzer.Desktop/bin/Debug/net10.0-windows10.0.19041.0/M3UAnalyzer.Desktop.exe",
+            "cwd": "${workspaceFolder}"
+        },
+        {
             "name": "Trial: practice playlist",
             "type": "coreclr",
             "request": "launch",

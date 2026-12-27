@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
+             x:Class="M3UAnalyzer.Desktop.Pages.SourcesPage"
+             x:DataType="vm:SourcesViewModel">
+    <Grid ColumnDefinitions="*,380" RowDefinitions="Auto,*,Auto" Padding="16" ColumnSpacing="24" RowSpacing="12">
+        <HorizontalStackLayout Spacing="8">
+            <Button Text="Load .env file" Command="{Binding LoadEnvCommand}" />
+            <Button Text="Import all" Command="{Binding ImportAllCommand}" />
+            <Button Text="Cancel" Command="{Binding CancelCommand}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        </HorizontalStackLayout>
+
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Sources}">
+            <CollectionView.EmptyView>
+                <Label Text="No sources yet. Add one on the right, or load your .env file." />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:SourceRow">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="0,8">
+                        <VerticalStackLayout>
+                            <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="16" />
+                            <Label Text="{Binding Location}" Opacity="0.7" />
+                            <Label Text="{Binding LastImport}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Import" VerticalOptions="Center" Clicked="OnImport" />
+                        <Button Grid.Column="2" Text="Delete" VerticalOptions="Center" Clicked="OnDelete" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <ScrollView Grid.Column="1" Grid.RowSpan="2">
+            <VerticalStackLayout Spacing="8">
+                <Label Text="Add a source" FontAttributes="Bold" FontSize="16" />
+                <Label Text="Logins are kept only while the app is open." Opacity="0.7" />
+                <Entry Placeholder="Name you want to see" Text="{Binding Name}" />
+                <Picker ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" />
+                <Label Text="{Binding AddressLabel}" />
+                <Entry Text="{Binding Address}" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding IsXtream}">
+                    <Entry Placeholder="User name" Text="{Binding Username}" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    <Entry Placeholder="Password" Text="{Binding Password}" IsPassword="True" />
+                    <HorizontalStackLayout>
+                        <CheckBox IsChecked="{Binding IncludeVod}" />
+                        <Label Text="Movies" VerticalOptions="Center" />
+                        <CheckBox IsChecked="{Binding IncludeSeries}" />
+                        <Label Text="Series" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+                <HorizontalStackLayout>
+                    <CheckBox IsChecked="{Binding Local}" />
+                    <Label Text="The server is on my home network" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Button Text="Save source" Command="{Binding AddCommand}" />
+                <Label Text="{Binding EnvFile, StringFormat='.env file: {0}'}" Opacity="0.7" FontSize="12" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Status}" />
+    </Grid>
+</ContentPage>

@@ -16,7 +16,7 @@ public sealed class SchemaTests
         var tables = await database.ColumnAsync("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
 
         CollectionAssert.AreEqual(
-            new[] { "CatalogGroups", "Episodes", "ImportWarnings", "ItemGroups", "Items", "SeriesEpisodeLoads", "SnapshotSections", "Snapshots", "Sources", "__EFMigrationsHistory", "__EFMigrationsLock" },
+            new[] { "CatalogGroups", "Episodes", "ImportWarnings", "ItemDerived", "ItemGroups", "ItemSearch", "ItemSearch_config", "ItemSearch_content", "ItemSearch_data", "ItemSearch_docsize", "ItemSearch_idx", "Items", "SeriesEpisodeLoads", "SnapshotSections", "Snapshots", "Sources", "__EFMigrationsHistory", "__EFMigrationsLock" },
             tables);
     }
 
@@ -45,7 +45,7 @@ public sealed class SchemaTests
         var indexes = await database.ColumnAsync("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'Items' AND name LIKE 'IX_%' ORDER BY name;");
 
         CollectionAssert.AreEqual(
-            new[] { "IX_Items_SnapshotId_ContentType", "IX_Items_SnapshotId_ProviderItemId", "IX_Items_SnapshotId_StreamKey", "IX_Items_SnapshotId_TvgId" },
+            new[] { "IX_Items_SnapshotId_ContentType", "IX_Items_SnapshotId_Ordinal", "IX_Items_SnapshotId_ProviderItemId", "IX_Items_SnapshotId_StreamKey", "IX_Items_SnapshotId_TvgId" },
             indexes);
     }
 

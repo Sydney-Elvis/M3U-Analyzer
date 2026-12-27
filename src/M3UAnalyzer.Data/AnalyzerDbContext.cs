@@ -12,6 +12,7 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
     public DbSet<CatalogGroupEntity> CatalogGroups => Set<CatalogGroupEntity>();
     public DbSet<ItemEntity> Items => Set<ItemEntity>();
     public DbSet<ItemGroupEntity> ItemGroups => Set<ItemGroupEntity>();
+    public DbSet<ItemDerivedEntity> ItemDerived => Set<ItemDerivedEntity>();
     public DbSet<EpisodeEntity> Episodes => Set<EpisodeEntity>();
     public DbSet<SeriesEpisodeLoadEntity> SeriesEpisodeLoads => Set<SeriesEpisodeLoadEntity>();
 
@@ -87,6 +88,7 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
             e.Property(x => x.DisplayTitle).IsRequired();
             e.Property(x => x.StreamKey).HasMaxLength(32);
             e.HasIndex(x => new { x.SnapshotId, x.ContentType });
+            e.HasIndex(x => new { x.SnapshotId, x.Ordinal });
             e.HasIndex(x => new { x.SnapshotId, x.TvgId });
             e.HasIndex(x => new { x.SnapshotId, x.ProviderItemId });
             e.HasIndex(x => new { x.SnapshotId, x.StreamKey });
@@ -100,6 +102,20 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
             e.HasIndex(x => x.GroupId);
             e.HasOne<ItemEntity>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<CatalogGroupEntity>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ItemDerivedEntity>(e =>
+        {
+            e.ToTable("ItemDerived");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            e.Property(x => x.SnapshotId).HasMaxLength(36);
+            e.Property(x => x.BaseKey).IsRequired();
+            e.Property(x => x.Prefix).HasMaxLength(8);
+            e.Property(x => x.Quality).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Feed).HasMaxLength(16);
+            e.HasIndex(x => new { x.SnapshotId, x.Quality });
+            e.HasOne<ItemEntity>().WithOne().HasForeignKey<ItemDerivedEntity>(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<EpisodeEntity>(e =>

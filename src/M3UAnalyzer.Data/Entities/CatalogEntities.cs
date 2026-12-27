@@ -90,6 +90,20 @@ public sealed class ItemGroupEntity
     public long GroupId { get; set; }
 }
 
+/// <summary>Rule-based reading of one item's name, kept apart from the source facts.</summary>
+public sealed class ItemDerivedEntity
+{
+    public long ItemId { get; set; }
+    public string SnapshotId { get; set; } = string.Empty;
+    public int RulesVersion { get; set; }
+    public string BaseKey { get; set; } = string.Empty;
+    public string? Prefix { get; set; }
+    public VideoQuality Quality { get; set; }
+    public int? TimeShiftHours { get; set; }
+    public string? Feed { get; set; }
+    public string? RegionTags { get; set; }
+}
+
 public sealed class EpisodeEntity
 {
     public long Id { get; set; }
