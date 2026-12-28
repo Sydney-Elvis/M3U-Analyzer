@@ -1,5 +1,6 @@
 using System.Reflection;
 using M3UAnalyzer.Application.Catalog;
+using M3UAnalyzer.Application.Guides;
 using M3UAnalyzer.Data;
 using M3UAnalyzer.Data.Snapshots;
 using M3UAnalyzer.Domain.Imports;
@@ -11,9 +12,10 @@ using M3UAnalyzer.Ingestion.Xtream;
 namespace M3UAnalyzer.Application.Imports;
 
 /// <summary>Result of one import. <see cref="Error"/> is safe to show.</summary>
-public sealed record ImportResult(string SnapshotId, SnapshotStatus Status, string? Error);
+/// <param name="Guide">Null when there was no catalog to fetch a guide for. A failed guide never fails the import.</param>
+public sealed record ImportResult(string SnapshotId, SnapshotStatus Status, string? Error, GuideImportResult? Guide = null);
 
-public sealed class ImportService(AppPaths paths, SnapshotService snapshots, ISourceFetcher fetcher, M3uImporter playlistImporter, XtreamImporter xtreamImporter, CatalogIndexer indexer)
+public sealed class ImportService(AppPaths paths, SnapshotService snapshots, ISourceFetcher fetcher, M3uImporter playlistImporter, XtreamImporter xtreamImporter, CatalogIndexer indexer, GuideImporter guides)
 {
     private const string CoreReferenceKey = "M3UndleCoreRef";
 
@@ -45,9 +47,12 @@ public sealed class ImportService(AppPaths paths, SnapshotService snapshots, ISo
 
             var status = await snapshots.FinishAsync(snapshotId, finish, CancellationToken.None);
             await snapshots.ApplyRetentionAsync(sourceId, SnapshotsToKeep, CancellationToken.None);
+            GuideImportResult? guide = null;
             if (status is SnapshotStatus.Complete or SnapshotStatus.Partial)
             {
                 await indexer.EnsureAsync(snapshotId, progress, CancellationToken.None);
+                // The catalog is stored and usable by now, so a slow, failed or cancelled guide costs nothing.
+                guide = await guides.ImportAsync(snapshotId, connection, progress, cancellationToken);
             }
 
             var error = status switch
@@ -56,7 +61,21 @@ public sealed class ImportService(AppPaths paths, SnapshotService snapshots, ISo
                 SnapshotStatus.Failed => finish.FatalError ?? "Nothing could be imported from this source.",
                 _ => null,
             };
-            return new ImportResult(snapshotId, status, error);
+            return new ImportResult(snapshotId, status, error, guide);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Fetches only the guide again, for a catalog that is already stored.</summary>
+    public async Task<GuideImportResult> ImportGuideAsync(string snapshotId, SourceConnection connection, IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await guides.ImportAsync(snapshotId, connection, progress, cancellationToken);
         }
         finally
         {

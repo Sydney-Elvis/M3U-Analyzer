@@ -19,7 +19,7 @@ public static class OverviewReportBuilder
 
         var sections = new List<OverviewCard>
         {
-            Section(aggregates, CatalogSection.Live, "section-live", "Live channels"),
+            Section(aggregates, CatalogSection.Live, "section-live", "Live entries"),
             Section(aggregates, CatalogSection.Vod, "section-vod", "Movies (VOD)"),
             Section(aggregates, CatalogSection.Series, "section-series", "Series"),
         };

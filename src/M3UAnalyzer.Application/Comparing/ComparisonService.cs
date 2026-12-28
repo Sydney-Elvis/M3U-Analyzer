@@ -1,12 +1,26 @@
 using M3UAnalyzer.Analysis.Matching;
 using M3UAnalyzer.Data.Catalog;
+using M3UAnalyzer.Domain.Imports;
 using M3UAnalyzer.Domain.Sources;
 
 namespace M3UAnalyzer.Application.Comparing;
 
-public sealed record ComparisonSide(SourceSummary Source, WorkList Works, AccountFacts Account);
+/// <param name="Imported">The sections this source really has. What it holds in any other section is unknown.</param>
+public sealed record ComparisonSide(SourceSummary Source, WorkList Works, IReadOnlySet<CatalogSection> Imported)
+{
+    public bool Knows(WorkKind kind) => Imported.Contains(kind switch
+    {
+        WorkKind.Movie => CatalogSection.Vod,
+        WorkKind.Series => CatalogSection.Series,
+        _ => CatalogSection.Live,
+    });
+}
 
-public sealed record Comparison(ComparisonSide A, ComparisonSide B, IReadOnlyList<MatchResult> Matches);
+/// <param name="Matches">Holds only the kinds both sources know. A missing section must never look like missing titles.</param>
+public sealed record Comparison(ComparisonSide A, ComparisonSide B, IReadOnlyList<MatchResult> Matches)
+{
+    public bool Knows(WorkKind kind) => A.Knows(kind) && B.Knows(kind);
+}
 
 /// <summary>Compares the current catalogs of two sources.</summary>
 public sealed class ComparisonService(CompareQueries queries)
@@ -44,9 +58,11 @@ public sealed class ComparisonService(CompareQueries queries)
     private async Task<Comparison> MatchAsync(ComparisonSide a, ComparisonSide b, CancellationToken cancellationToken)
     {
         var decisions = await queries.GetDecisionsAsync(a.Source.Id, b.Source.Id, cancellationToken);
-        var matches = Matcher.Run(a.Works.Works, b.Works.Works, decisions.Select(static d => new MatchDecision(d.KeyA, d.KeyB, d.Confirmed)).ToList());
+        var matches = Matcher.Run(Known(a.Works.Works), Known(b.Works.Works), decisions.Select(static d => new MatchDecision(d.KeyA, d.KeyB, d.Confirmed)).ToList());
         // Sorted once here, off the window's thread; the screen only filters.
         return new Comparison(a, b, matches.OrderBy(static m => m.Kind).ThenBy(static m => (m.A ?? m.B)!.Name, StringComparer.OrdinalIgnoreCase).ToList());
+
+        List<Work> Known(IReadOnlyList<Work> works) => works.Where(work => a.Knows(work.Kind) && b.Knows(work.Kind)).ToList();
     }
 
     private async Task<ComparisonSide> LoadAsync(SourceSummary source, IProgress<string>? progress, CancellationToken cancellationToken)
@@ -55,6 +71,6 @@ public sealed class ComparisonService(CompareQueries queries)
         progress?.Report($"Reading {source.Name}");
         var items = await queries.GetItemsAsync(snapshotId, cancellationToken);
         var works = WorkBuilder.Build(items.Select(static item => new MatchInput(item.ItemId, item.ContentType, item.Title, item.Group, item.TmdbId)).ToList());
-        return new ComparisonSide(source, works, await queries.GetAccountAsync(snapshotId, cancellationToken));
+        return new ComparisonSide(source, works, await queries.GetImportedSectionsAsync(snapshotId, cancellationToken));
     }
 }

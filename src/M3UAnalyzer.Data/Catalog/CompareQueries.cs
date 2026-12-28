@@ -1,13 +1,12 @@
 using M3UAnalyzer.Data.Entities;
 using M3UAnalyzer.Domain.Catalog;
+using M3UAnalyzer.Domain.Imports;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace M3UAnalyzer.Data.Catalog;
 
 public sealed record ComparableItem(long ItemId, ContentType ContentType, string Title, string? Group, string? TmdbId);
-
-public sealed record AccountFacts(string? Status, int? MaxConnections, DateTime? ExpiresUtc);
 
 /// <summary>A stored answer, seen from the first source given.</summary>
 public sealed record StoredDecision(string KeyA, string KeyB, bool Confirmed);
@@ -43,12 +42,13 @@ public sealed class CompareQueries(IDbContextFactory<AnalyzerDbContext> contextF
         return items;
     }
 
-    public async Task<AccountFacts> GetAccountAsync(string snapshotId, CancellationToken cancellationToken)
+    /// <summary>The sections that were really imported. The others are unknown, not empty.</summary>
+    public async Task<IReadOnlySet<CatalogSection>> GetImportedSectionsAsync(string snapshotId, CancellationToken cancellationToken)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Snapshots.Where(item => item.Id == snapshotId)
-            .Select(item => new AccountFacts(item.AccountStatus, item.AccountMaxConnections, item.AccountExpiresUtc))
-            .SingleAsync(cancellationToken);
+        return await db.SnapshotSections.Where(item => item.SnapshotId == snapshotId && item.Status == SectionStatus.Ok)
+            .Select(static item => item.Section)
+            .ToHashSetAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<StoredDecision>> GetDecisionsAsync(string sourceA, string sourceB, CancellationToken cancellationToken)

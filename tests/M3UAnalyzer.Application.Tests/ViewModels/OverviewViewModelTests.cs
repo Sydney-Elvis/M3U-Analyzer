@@ -1,0 +1,171 @@
+using M3UAnalyzer.Application.Tests.TestSupport;
+using M3UAnalyzer.Application.ViewModels;
+using M3UAnalyzer.Data.Sources;
+using M3UAnalyzer.Domain.Sources;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace M3UAnalyzer.Application.Tests.ViewModels;
+
+[TestClass]
+public sealed class OverviewViewModelTests
+{
+    /// <summary>A playlist with this many live entries, all in one group.</summary>
+    private static async Task ImportAsync(TestApp app, string name, int entries)
+    {
+        var file = Path.Combine(app.Paths.DataDirectory, name + ".m3u");
+        var lines = Enumerable.Range(1, entries).Select(i => $"#EXTINF:-1 group-title=\"News\",{name} Station {i}\nhttp://example.invalid/live/u/p/{i}.ts");
+        await File.WriteAllTextAsync(file, "#EXTM3U\n" + string.Join('\n', lines) + "\n");
+        await app.ImportAsync(SourceConnection.ForPlaylistFile(name, file));
+    }
+
+    private static async Task<OverviewViewModel> OpenAsync(TestApp app)
+    {
+        var model = app.Services.GetRequiredService<OverviewViewModel>();
+        await model.RefreshAsync();
+        return model;
+    }
+
+    private static string[] Texts(OverviewViewModel model, string key) =>
+        model.Rows.Single(row => row.Key == key).Cells.Select(static cell => cell.Text).ToArray();
+
+    private static string[] Names(OverviewViewModel model) => model.Columns.Select(static column => column.Name).ToArray();
+
+    [TestMethod]
+    public async Task NoCatalog_IsEmpty()
+    {
+        await using var app = await TestApp.StartAsync();
+
+        var model = await OpenAsync(app);
+
+        Assert.IsTrue(model.IsEmpty);
+        Assert.AreEqual(0, model.Rows.Count);
+    }
+
+    [TestMethod]
+    public async Task TwoSources_StandSideBySide_AndUnusedColumnsStayBlank()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportAsync(app, "Alpha", 3);
+        await ImportAsync(app, "Beta", 5);
+
+        var model = await OpenAsync(app);
+
+        Assert.IsFalse(model.IsEmpty);
+        CollectionAssert.AreEqual(new[] { "Alpha", "Beta", "", "" }, Names(model));
+        CollectionAssert.AreEqual(new[] { "3", "5", "", "" }, Texts(model, "section-live"));
+        Assert.AreEqual("Live entries", model.Rows.Single(static row => row.Key == "section-live").Title);
+        CollectionAssert.AreEqual(new[] { "Unknown", "Unknown", "", "" }, Texts(model, "account-connections"));
+        CollectionAssert.AreEqual(new[] { "Contents", "Account", "Guide", "Quality" }, model.Rows.Where(static row => row.IsHeading).Select(static row => row.Title).ToArray());
+        Assert.IsTrue(model.Columns[0].HasFixedName);
+        Assert.IsFalse(model.Columns[0].CanChoose);
+        StringAssert.StartsWith(model.Columns[0].State, "Imported ");
+    }
+
+    [TestMethod]
+    public async Task ChosenRow_ShowsMeaningAndExamples()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportAsync(app, "Alpha", 1);
+        await ImportAsync(app, "Beta", 2);
+        var model = await OpenAsync(app);
+
+        model.Selected = model.Rows.Single(static row => row.Key == "Q001");
+        Assert.AreEqual("Groups with a single item: Groups containing exactly one entry, out of all groups.\nAlpha: News", model.SelectedText);
+
+        model.Selected = model.Rows.First(static row => row.IsHeading);
+        Assert.AreEqual("Choose a row to see what it means.", model.SelectedText);
+    }
+
+    [TestMethod]
+    public async Task MoreThanFour_CanBeChosen_AndAShownOneChangesPlaces()
+    {
+        await using var app = await TestApp.StartAsync();
+        foreach (var (name, i) in new[] { "A", "B", "C", "D", "E" }.Select(static (name, i) => (name, i)))
+        {
+            await ImportAsync(app, name, i + 1);
+        }
+
+        var model = await OpenAsync(app);
+        Assert.IsTrue(model.Columns.All(static column => column.CanChoose));
+        CollectionAssert.AreEqual(new[] { "A", "B", "C", "D" }, Names(model));
+
+        await model.ChooseAsync(model.Columns[0], model.Sources[4]);
+        CollectionAssert.AreEqual(new[] { "E", "B", "C", "D" }, Names(model));
+        CollectionAssert.AreEqual(new[] { "5", "2", "3", "4" }, Texts(model, "section-live"));
+
+        await model.ChooseAsync(model.Columns[0], model.Sources[1]);
+        CollectionAssert.AreEqual(new[] { "B", "E", "C", "D" }, Names(model));
+        CollectionAssert.AreEqual(new[] { "2", "5", "3", "4" }, Texts(model, "section-live"));
+
+        await model.RefreshAsync();
+        CollectionAssert.AreEqual(new[] { "B", "E", "C", "D" }, Names(model), "the choice is kept");
+    }
+
+    [TestMethod]
+    public async Task ImportAndDelete_AreSeenOnTheNextVisit()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportAsync(app, "Alpha", 3);
+        await ImportAsync(app, "Beta", 5);
+        var model = await OpenAsync(app);
+        var row = model.Rows.Single(static r => r.Key == "section-live");
+
+        await ImportAsync(app, "Beta", 6);
+        await model.RefreshAsync();
+        CollectionAssert.AreEqual(new[] { "3", "6", "", "" }, Texts(model, "section-live"));
+        Assert.AreSame(row, model.Rows.Single(static r => r.Key == "section-live"), "rows are updated, not replaced");
+
+        var repository = app.Services.GetRequiredService<SourceRepository>();
+        foreach (var source in model.Sources.ToList())
+        {
+            await repository.DeleteAsync(source.Id, CancellationToken.None);
+        }
+
+        await model.RefreshAsync();
+        Assert.IsTrue(model.IsEmpty);
+        Assert.AreEqual(0, model.Rows.Count);
+    }
+
+    [TestMethod]
+    public async Task Guide_IsRated_AndAGuideFetchedAgainIsSeen()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportAsync(app, "Alpha", 3);
+        var model = await OpenAsync(app);
+        Assert.AreEqual("Unknown", Texts(model, "guide-full")[0], "no guide is not the same as an empty one");
+
+        var now = DateTime.UtcNow;
+        string Channel(int i, string title) => $"""
+            <channel id="{i}"><display-name>Alpha Station {i}</display-name></channel>
+            <programme start="{now.AddHours(-1):yyyyMMddHHmmss} +0000" stop="{now.AddHours(30.5):yyyyMMddHHmmss} +0000" channel="{i}"><title>{title}</title></programme>
+            """;
+        app.Provider.Overrides["xmltv/guide-small.xml"] = $"<tv>{Channel(1, "Real Show")}{Channel(2, "No Game Today")}</tv>";
+        var connection = SourceConnection.ForPlaylistUrl("Alpha", "http://example.invalid/list.m3u").WithGuide("http://example.invalid/xmltv", null);
+        await app.Imports.ImportGuideAsync(model.Sources[0].CurrentSnapshotId!, connection, null, CancellationToken.None);
+        await model.RefreshAsync();
+
+        Assert.AreEqual("1 (33.3%)", Texts(model, "guide-full")[0]);
+        Assert.AreEqual("1 (33.3%)", Texts(model, "guide-filler")[0]);
+        Assert.AreEqual("1 (33.3%)", Texts(model, "guide-none")[0]);
+        Assert.AreEqual("30 hours ahead", Texts(model, "guide-reach")[0]);
+        Assert.AreEqual("1 without a guide channel, 0 with an empty one\nAlpha Station 3", model.Rows.Single(static row => row.Key == "guide-none").Cells[0].Detail);
+    }
+
+    [TestMethod]
+    public async Task SectionNotImported_IsNeverShownAsZero()
+    {
+        await using var app = await TestApp.StartAsync();
+        app.Provider.Overrides["xtream/live_streams.json"] = "not json";
+        await app.ImportAsync(SourceConnection.ForXtream("Broken", "http://example.invalid:8080", "alice", "s3cret"));
+
+        var model = await OpenAsync(app);
+
+        Assert.AreEqual("Failed", Texts(model, "section-live")[0]);
+        foreach (var rule in new[] { "Q006", "Q007", "Q008", "Q011" })
+        {
+            Assert.AreEqual("Unknown", Texts(model, rule)[0], rule);
+        }
+
+        Assert.AreNotEqual("Unknown", Texts(model, "Q004")[0], "movies and series were imported");
+    }
+}

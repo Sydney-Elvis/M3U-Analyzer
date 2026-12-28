@@ -19,6 +19,19 @@ public static class MauiProgram
 #if WINDOWS
         // WinUI gives a checkbox a minimum width meant for one with its own caption; ours have a Label beside them.
         Microsoft.Maui.Handlers.CheckBoxHandler.Mapper.AppendToMapping("Compact", static (handler, _) => handler.PlatformView.MinWidth = 32);
+#elif MACCATALYST
+        // After a garbage collection MAUI no longer finds the hover text it gave a label, and adds a second one next to it.
+        // Remove what is there first, or the old provider's examples stay after another provider is chosen.
+        Microsoft.Maui.Handlers.LabelHandler.Mapper.PrependToMapping(nameof(IToolTipElement.ToolTip), static (handler, _) =>
+        {
+            foreach (var interaction in handler.PlatformView.Interactions)
+            {
+                if (ObjCRuntime.Runtime.GetNSObject(interaction.Handle)?.Class.Name == "UIToolTipInteraction")
+                {
+                    handler.PlatformView.RemoveInteraction(interaction);
+                }
+            }
+        });
 #endif
         builder.Services.AddAnalyzer(paths);
         builder.Services.AddSingleton<SourcesPage>();

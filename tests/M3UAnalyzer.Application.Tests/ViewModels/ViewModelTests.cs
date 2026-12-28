@@ -45,7 +45,7 @@ public sealed class ViewModelTests
 
         await browse.ShowDetailAsync(browse.Items[0]);
 
-        var report = app.Services.GetRequiredService<ReportViewModel>();
+        var report = app.Services.GetRequiredService<OverviewViewModel>();
         await report.RefreshAsync();
         Assert.IsTrue(report.Rows.Count > 10);
     }

@@ -62,7 +62,7 @@ public static class EnvConnectionReader
     {
         var name = Get(values, prefix + "NAME");
         var local = GetFlag(values, prefix + "LOCAL", false);
-        return Get(values, prefix + "TYPE")?.ToLowerInvariant() switch
+        var connection = Get(values, prefix + "TYPE")?.ToLowerInvariant() switch
         {
             "xtream" => SourceConnection.ForXtream(
                 name,
@@ -76,6 +76,7 @@ public static class EnvConnectionReader
             "file" => SourceConnection.ForPlaylistFile(name, Get(values, prefix + "FILE")),
             _ => throw new SourceValidationException("TYPE must be xtream, m3u or file."),
         };
+        return connection.WithGuide(Get(values, prefix + "EPG_URL"), Get(values, prefix + "EPG_FILE"));
     }
 
     private static string? Get(IReadOnlyDictionary<string, string> values, string key)

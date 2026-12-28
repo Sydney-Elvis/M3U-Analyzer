@@ -31,6 +31,16 @@ public partial class SourcesPage : ContentPage
         }
     }
 
+    private async void OnGuide(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: SourceRow row })
+        {
+            await _model.GuideCommand.ExecuteAsync(row);
+        }
+    }
+
+    private async void OnCopyGuideFigures(object? sender, EventArgs e) => await Clipboard.Default.SetTextAsync(_model.GuideFigures);
+
     private async void OnDelete(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: SourceRow row }

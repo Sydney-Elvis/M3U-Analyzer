@@ -42,6 +42,11 @@ public sealed class FakeProvider(string tempDirectory) : ISourceFetcher
 
     private static string FixtureFor(string url)
     {
+        if (url.Contains("xmltv", StringComparison.Ordinal))
+        {
+            return "xmltv/guide-small.xml";
+        }
+
         if (!url.Contains("player_api.php", StringComparison.Ordinal))
         {
             return "m3u/defects-small.m3u";
