@@ -5,6 +5,7 @@ using M3UAnalyzer.Application.Counts;
 using M3UAnalyzer.Application.Exports;
 using M3UAnalyzer.Application.Guides;
 using M3UAnalyzer.Application.Imports;
+using M3UAnalyzer.Application.Interests;
 using M3UAnalyzer.Application.ViewModels;
 using M3UAnalyzer.Data;
 using M3UAnalyzer.Data.Catalog;
@@ -52,6 +53,8 @@ public static class AnalyzerServices
         services.AddSingleton<ReportService>();
         services.AddSingleton<SourcesViewModel>();
         services.AddSingleton<BrowseViewModel>();
+        services.AddSingleton<InterestStore>();
+        services.AddSingleton<InterestsViewModel>();
         services.AddSingleton<OverviewViewModel>();
         return services;
     }

@@ -27,11 +27,14 @@
         </Border>
 
         <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="6" IsVisible="{Binding Drill.IsClosed}">
-            <HorizontalStackLayout Grid.ColumnSpan="2" Spacing="8">
+            <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,Auto,Auto,Auto,*" ColumnSpacing="8">
                 <Label Text="Totals" Style="{StaticResource Title}" VerticalOptions="Center" />
-                <Picker ItemsSource="{Binding TotalsViews}" SelectedItem="{Binding TotalsView}" WidthRequest="140" />
-                <Picker ItemsSource="{Binding GuideScopes}" SelectedItem="{Binding GuideScope}" IsVisible="{Binding ShowsGuides}" WidthRequest="180" />
-            </HorizontalStackLayout>
+                <Picker Grid.Column="1" ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" IsVisible="{Binding HasPicks}" WidthRequest="140"
+                        SemanticProperties.Description="Which titles this page is about" ToolTipProperties.Text="Which titles the totals and the list are about. Choose your interests on the Overview page." />
+                <Picker Grid.Column="2" ItemsSource="{Binding TotalsViews}" SelectedItem="{Binding TotalsView}" WidthRequest="140" />
+                <Picker Grid.Column="3" ItemsSource="{Binding GuideScopes}" SelectedItem="{Binding GuideScope}" IsVisible="{Binding ShowsGuides}" WidthRequest="180" />
+                <Label Grid.Column="4" Text="{Binding ScopeNote}" FontSize="12" VerticalOptions="Center" />
+            </Grid>
             <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding ShowsTotals}">
             <Border Grid.Column="0" Style="{StaticResource Card}" Padding="0" VerticalOptions="Start">
                 <VerticalStackLayout>

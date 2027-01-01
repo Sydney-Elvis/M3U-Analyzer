@@ -66,6 +66,8 @@ internal static class Places
 
     public static PlaceInfo? Named(string name) => ByName.GetValueOrDefault(name);
 
+    public static IReadOnlyCollection<PlaceInfo> All => ByCode.Values;
+
     /// <summary>The countries of a region. Empty for a country.</summary>
     public static IReadOnlyList<string> Members(string code) => MembersOf.GetValueOrDefault(code) ?? [];
 }

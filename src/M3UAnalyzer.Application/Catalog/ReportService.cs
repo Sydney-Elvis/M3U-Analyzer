@@ -1,6 +1,8 @@
 using M3UAnalyzer.Analysis.Duplicates;
+using M3UAnalyzer.Analysis.Interests;
 using M3UAnalyzer.Analysis.Quality;
 using M3UAnalyzer.Analysis.Reports;
+using M3UAnalyzer.Application.Counts;
 using M3UAnalyzer.Data.Catalog;
 using M3UAnalyzer.Domain.Catalog;
 using M3UAnalyzer.Domain.Imports;
@@ -9,11 +11,12 @@ using M3UAnalyzer.Domain.Security;
 
 namespace M3UAnalyzer.Application.Catalog;
 
+/// <param name="Interests">What the numbers for a person's picks are made from.</param>
 /// <param name="Imported">The sections this source really has. What it holds in any other section is unknown.</param>
-public sealed record CatalogReport(OverviewReport Overview, IReadOnlyList<QualityFinding> Findings, IReadOnlySet<CatalogSection> Imported, IReadOnlyList<OverviewCard> Guide);
+public sealed record CatalogReport(OverviewReport Overview, IReadOnlyList<QualityFinding> Findings, IReadOnlySet<CatalogSection> Imported, IReadOnlyList<OverviewCard> Guide, InterestTally Interests);
 
 /// <summary>Builds the overview and quality findings of one snapshot.</summary>
-public sealed class ReportService(SnapshotReportQueries queries, GuideQueries guides, CatalogIndexer indexer, TimeProvider timeProvider)
+public sealed class ReportService(SnapshotReportQueries queries, GuideQueries guides, CatalogIndexer indexer, CountService counts, TimeProvider timeProvider)
 {
     public async Task<CatalogReport?> BuildAsync(string snapshotId, IProgress<string>? progress, CancellationToken cancellationToken)
     {
@@ -38,7 +41,8 @@ public sealed class ReportService(SnapshotReportQueries queries, GuideQueries gu
         var guide = await GuideAsync(snapshotId, aggregates.Sections.FirstOrDefault(static section => section.Section == CatalogSection.Epg), items, cancellationToken);
         return new CatalogReport(OverviewReportBuilder.Build(aggregates, timeProvider.GetUtcNow().UtcDateTime), findings,
             aggregates.Sections.Where(static section => section.Status == SectionStatus.Ok).Select(static section => section.Section).ToHashSet(),
-            guide);
+            guide,
+            InterestTally.Build(await counts.GetCatalogAsync(snapshotId, cancellationToken)));
     }
 
     private async Task<IReadOnlyList<OverviewCard>> GuideAsync(string snapshotId, SectionFact? section, IReadOnlyList<ReportItem> items, CancellationToken cancellationToken)

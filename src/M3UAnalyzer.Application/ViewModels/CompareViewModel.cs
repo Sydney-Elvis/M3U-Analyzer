@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
 using M3UAnalyzer.Analysis.Guides;
+using M3UAnalyzer.Analysis.Interests;
 using M3UAnalyzer.Analysis.Matching;
 using M3UAnalyzer.Analysis.Presentation;
 using M3UAnalyzer.Application.Comparing;
 using M3UAnalyzer.Application.Exports;
 using M3UAnalyzer.Application.Guides;
+using M3UAnalyzer.Application.Interests;
 using M3UAnalyzer.Data.Sources;
 using M3UAnalyzer.Domain.Catalog;
 using M3UAnalyzer.Domain.Sources;
@@ -12,13 +14,17 @@ using M3UAnalyzer.Domain.Sources;
 namespace M3UAnalyzer.Application.ViewModels;
 
 /// <summary>Two to four sources side by side: totals, then one row per title with the reasons behind it.</summary>
-public sealed class CompareViewModel : ObservableObject
+public sealed class CompareViewModel : ObservableObject, IDisposable
 {
     public const int MaxColumns = TitleRows.MaxSources;
     public const int PageSize = 200;
     public const string TitlesView = "Titles";
     public const string GuidesView = "Guides";
     public const string HiddenView = "Hidden";
+    public const string EverythingScope = "Everything";
+    public const string MineScope = "For you";
+    public const string OtherScope = "Other";
+    public const string UnknownScope = "Unknown";
 
     private const string AllKinds = "Everything";
     private const string AllResults = "All results";
@@ -37,7 +43,15 @@ public sealed class CompareViewModel : ObservableObject
     private readonly SourceRepository _sources;
     private readonly ComparisonService _service;
     private readonly TimeProvider _time;
+    private readonly InterestStore _interests;
+
+    /// <summary>All of it: what answers and "Export all" are about.</summary>
     private Comparison? _comparison;
+
+    /// <summary>The part of it in <see cref="Scope"/>: what the page shows.</summary>
+    private Comparison? _shown;
+    private string _scope;
+    private bool _hadPicks;
     private List<ComparedRow> _filtered = [];
     private List<(string Name, Func<ComparedRow, bool> Keep)> _resultFilters = [(AllResults, static _ => true)];
     private List<(string Name, Func<ComparedRow, bool> Keep)> _guideFilters = [(AllGuides, static _ => true)];
@@ -59,9 +73,14 @@ public sealed class CompareViewModel : ObservableObject
     private bool _isBusy;
     private bool _replacingLists;
 
-    public CompareViewModel(SourceRepository sources, ComparisonService service, AppPaths paths, TimeProvider time)
+    public CompareViewModel(SourceRepository sources, ComparisonService service, InterestStore interests, AppPaths paths, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(interests);
+        _interests = interests;
+        _hadPicks = HasPicks;
+        _scope = _hadPicks ? MineScope : EverythingScope;
+        interests.Changed += OnInterestsChanged;
         _sources = sources;
         _service = service;
         _time = time;
@@ -107,6 +126,8 @@ public sealed class CompareViewModel : ObservableObject
     public DrillViewModel Drill { get; } = new();
 
     public IReadOnlyList<string> TotalsViews { get; } = [TitlesView, GuidesView, HiddenView];
+
+    public IReadOnlyList<string> Scopes { get; } = [EverythingScope, MineScope, OtherScope, UnknownScope];
 
     public IReadOnlyList<string> GuideScopes { get; } = [AllChannels, NationalChannels, LocalChannels];
 
@@ -176,6 +197,30 @@ public sealed class CompareViewModel : ObservableObject
     public bool ShowsTotals => _totalsView != HiddenView;
 
     public bool ShowsGuides => _totalsView == GuidesView;
+
+    /// <summary>Without picks there is nothing to tell apart.</summary>
+    public bool HasPicks => !_interests.Current.IsEmpty;
+
+    /// <summary>Which titles the whole page is about, as far as the person's picks tell.</summary>
+    public string Scope
+    {
+        get => _scope;
+        set
+        {
+            if (value is not null && Set(ref _scope, value))
+            {
+                ShowScope();
+            }
+        }
+    }
+
+    public string ScopeNote => !HasPicks ? string.Empty : Scope switch
+    {
+        MineScope => "Most providers do not label movies and series, so only the labelled ones are here. 24/7 channels count too, unlike on Overview.",
+        OtherScope => "Titles the providers label as something you did not pick.",
+        UnknownScope => "The providers do not say enough about these. Most movies and series are here.",
+        _ => string.Empty,
+    };
 
     public string GuideScope
     {
@@ -402,6 +447,7 @@ public sealed class CompareViewModel : ObservableObject
             Columns[i].Name = comparison?.Sides.ElementAtOrDefault(i)?.Source.Name ?? string.Empty;
         }
 
+        _shown = InScope(comparison);
         await Drill.CloseAsync();
         if (!keepPlace)
         {
@@ -419,6 +465,43 @@ public sealed class CompareViewModel : ObservableObject
             await GoAsync(Math.Min(page, Math.Max(1, ((_filtered.Count - 1) / PageSize) + 1)));
         }
     }
+
+    private Comparison? InScope(Comparison? comparison) => !HasPicks ? comparison : Scope switch
+    {
+        MineScope => comparison?.Only(_interests.Current, Interest.Mine),
+        OtherScope => comparison?.Only(_interests.Current, Interest.Other),
+        UnknownScope => comparison?.Only(_interests.Current, Interest.Unknown),
+        _ => comparison,
+    };
+
+    private void ShowScope()
+    {
+        Raise(nameof(ScopeNote));
+        _shown = InScope(_comparison);
+
+        // An opened number was counted among other titles.
+        _opened = null;
+        OpenedText = string.Empty;
+        _ = Drill.CloseAsync();
+        BuildTotals();
+        Filter();
+    }
+
+    private void OnInterestsChanged(object? sender, EventArgs e)
+    {
+        var hasPicks = HasPicks;
+        if (hasPicks != _hadPicks)
+        {
+            _hadPicks = hasPicks;
+            _scope = hasPicks ? MineScope : EverythingScope;
+            Raise(nameof(HasPicks));
+            Raise(nameof(Scope));
+        }
+
+        ShowScope();
+    }
+
+    public void Dispose() => _interests.Changed -= OnInterestsChanged;
 
     /// <summary>The filters name the sources, so they are made again for every comparison.</summary>
     private void BuildFilters()
@@ -463,7 +546,7 @@ public sealed class CompareViewModel : ObservableObject
         LeftTotals.Clear();
         RightTotals.Clear();
         GuideNotes = string.Empty;
-        if (_comparison is not { } comparison || !ShowsTotals)
+        if (_shown is not { } comparison || !ShowsTotals)
         {
             return;
         }
@@ -491,11 +574,14 @@ public sealed class CompareViewModel : ObservableObject
             void Add(string title, string description, Func<TitleTotals, int> value, int? part) =>
                 target.Add(new TotalRow(title, description, Cells(side => totals[side] is not { } found
                     ? new TotalCell("Unknown", true, null)
-                    : new TotalCell(DisplayFormatter.Count(value(found)), true, value(found) == 0 ? null : part == -1
+                    : new TotalCell(part is null && found.Has == 0 && Scope == MineScope && target == RightTotals && HasAny(side, kind) ? "None labelled" : DisplayFormatter.Count(value(found)), true, value(found) == 0 ? null : part == -1
                         ? () => OpenRowsAsync($"{label} missing from {comparison.Sides[side].Source.Name}", row => row.Row.Kind == kind && comparison.IsMissing(row, side))
                         : () => OpenTitlesAsync(comparison, side, kind, part))), false, target.Count % 2 == 0));
         }
     }
+
+    /// <summary>True when the source has such titles at all. Zero of them being mine then only says that it does not label them.</summary>
+    private bool HasAny(int side, WorkKind kind) => _comparison?.Sides[side].Works.Works.Any(work => work.Kind == kind) == true;
 
     private static TotalRow Quality(Comparison comparison, WorkKind kind, bool shaded)
     {
@@ -505,7 +591,7 @@ public sealed class CompareViewModel : ObservableObject
             movies ? "Movies whose name says 4K. Names are not proof." : "Channels by the best quality their names state, local ones included. Names are not proof.",
             Cells(comparison.Sides.Count, side => new TotalCell(
                 !comparison.Sides[side].Knows(kind) ? "Unknown" : string.Join(" / ", (movies ? new[] { VideoQuality.UHD } : [VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD, VideoQuality.SD])
-                    .Select(quality => DisplayFormatter.Count(comparison.Sides[side].Works.Works.Count(work => work.Quality == quality
+                    .Select(quality => DisplayFormatter.Count(comparison.Works(side).Count(work => work.Quality == quality
                         && (movies ? work.Kind == WorkKind.Movie : work.Kind is WorkKind.Channel or WorkKind.LocalChannel))))),
                 true,
                 null)),
@@ -667,7 +753,7 @@ public sealed class CompareViewModel : ObservableObject
 
     private void Filter()
     {
-        IEnumerable<ComparedRow> rows = _comparison?.Rows ?? [];
+        IEnumerable<ComparedRow> rows = _shown?.Rows ?? [];
         if (_opened is { } opened)
         {
             rows = rows.Where(opened);

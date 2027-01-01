@@ -1,6 +1,11 @@
+using M3UAnalyzer.Analysis.Interests;
+using M3UAnalyzer.Analysis.Matching;
+using M3UAnalyzer.Application.Comparing;
+using M3UAnalyzer.Application.Interests;
 using M3UAnalyzer.Application.Tests.TestSupport;
 using M3UAnalyzer.Application.ViewModels;
 using M3UAnalyzer.Data.Catalog;
+using M3UAnalyzer.Domain.Imports;
 using M3UAnalyzer.Domain.Sources;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -296,5 +301,165 @@ public sealed class CompareViewModelTests
         await model.ForgetCommand.ExecuteAsync(null);
         Assert.AreEqual((2, 0), (model.Rows.Count, model.AnswerCount));
         Assert.AreEqual(0, (await queries.GetDecisionsAsync(ids["Alpha"], ids["Beta"], CancellationToken.None)).Count);
+    }
+
+    // "Harbor Uno" is Italian only according to Alpha. "Summit TV" has no country anywhere.
+    private const string Mixed = """
+        #EXTM3U
+        #EXTINF:-1 group-title="ITALY",Harbor Uno HD
+        http://example.invalid/live/u/p/1.ts
+        #EXTINF:-1 group-title="ITALY",Orbit Due
+        http://example.invalid/live/u/p/2.ts
+        #EXTINF:-1 group-title="USA | News",Copper News
+        http://example.invalid/live/u/p/3.ts
+        #EXTINF:-1 group-title="Favourites",Summit TV
+        http://example.invalid/live/u/p/4.ts
+        #EXTINF:-1 group-title="IT | Movies",Copper Sky (2019)
+        http://example.invalid/movie/u/p/5.mp4
+        #EXTINF:-1 group-title="Comedy",Quiet Lake (2011)
+        http://example.invalid/movie/u/p/6.mp4
+        """;
+
+    private const string Plain = """
+        #EXTM3U
+        #EXTINF:-1 group-title="Favourites",Harbor Uno FHD
+        http://example.invalid/live/u/p/1.ts
+        #EXTINF:-1 group-title="USA | News",Copper News
+        http://example.invalid/live/u/p/3.ts
+        #EXTINF:-1 group-title="USA | News",Meadow News
+        http://example.invalid/live/u/p/4.ts
+        #EXTINF:-1 group-title="Comedy",Quiet Lake (2011)
+        http://example.invalid/movie/u/p/6.mp4
+        """;
+
+    private static void Pick(TestApp app, params string[] picks) =>
+        app.Services.GetRequiredService<InterestStore>().Save(new PickSet(picks.Select(static pick => Analysis.Interests.Pick.Parse(pick) ?? throw new ArgumentException(pick))));
+
+    private static List<int> Numbers(CompareViewModel model) => model.LeftTotals.Concat(model.RightTotals)
+        .SelectMany(static row => row.Cells.Where(static cell => cell.IsUsed))
+        .SelectMany(static cell => cell.Text.Split(" / "))
+        .Select(static text => text == "None labelled" ? 0 : int.Parse(text.Split(' ')[0], System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.CurrentCulture))
+        .ToList();
+
+    [TestMethod]
+    public async Task Scopes_AddUpToEverything()
+    {
+        var (app, model) = await ComparedAsync(Mixed, Plain);
+        await using var _ = app;
+        Pick(app, "language:it");
+
+        model.Scope = CompareViewModel.EverythingScope;
+        var (all, rows) = (Numbers(model), model.Rows.Count);
+        Assert.IsTrue(all.Count > 20 && all.Sum() > 10);
+        var (sum, rowSum) = (new int[all.Count], 0);
+        foreach (var scope in new[] { CompareViewModel.MineScope, CompareViewModel.OtherScope, CompareViewModel.UnknownScope })
+        {
+            model.Scope = scope;
+            var part = Numbers(model);
+            Assert.AreEqual(all.Count, part.Count);
+            sum = sum.Zip(part, static (one, other) => one + other).ToArray();
+            rowSum += model.Rows.Count;
+            Assert.IsTrue(model.Rows.Count > 0, scope);
+        }
+
+        CollectionAssert.AreEqual(all, sum);
+        Assert.AreEqual(rows, rowSum);
+    }
+
+    [TestMethod]
+    public async Task ForYou_IsEnoughIfOneSourceSaysSo_AndNumbersOpenTheSameTitles()
+    {
+        var (app, model) = await ComparedAsync(Mixed, Plain);
+        await using var _ = app;
+        Pick(app, "language:it");
+
+        Assert.AreEqual((true, CompareViewModel.MineScope), (model.HasPicks, model.Scope));
+        CollectionAssert.AreEquivalent(new[] { "Harbor Uno HD", "Orbit Due", "Copper Sky (2019)" }, model.Rows.Select(static row => row.Name).ToArray());
+        Assert.AreEqual("2|1", Cells(model, "Channels", "Has"), "Beta has Harbor Uno but does not say that it is Italian");
+        Assert.AreEqual("1|None labelled", Cells(model, "Movies", "Has"));
+        StringAssert.Contains(model.ScopeNote, "do not label movies");
+
+        foreach (var label in new[] { "Has", "Only here" })
+        {
+            var cell = Total(model, "Channels", label).Cells[0];
+            await model.OpenTotalCommand.ExecuteAsync(cell);
+            StringAssert.EndsWith(model.Drill.Path[^1].Title, label == "Has" ? $": {cell.Text}" : "Only in Alpha: 1");
+            await model.Drill.CloseAsync();
+        }
+
+        await model.OpenTotalCommand.ExecuteAsync(Total(model, "Movies", "Missing here").Cells[1]);
+        Assert.AreEqual("Copper Sky (2019)", model.Rows.Single().Name);
+        model.Scope = CompareViewModel.OtherScope;
+        Assert.IsFalse(model.HasOpened, "the number was counted among other titles");
+        CollectionAssert.AreEquivalent(new[] { "Copper News", "Meadow News" }, model.Rows.Select(static row => row.Name).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ChangedPicks_FilterAgain_AndClearingThemShowsTodaysPage()
+    {
+        var (app, model) = await ComparedAsync(Mixed, Plain);
+        await using var _ = app;
+        var (page, numbers) = (Show(model), Numbers(model));
+        Assert.AreEqual((false, CompareViewModel.EverythingScope, string.Empty), (model.HasPicks, model.Scope, model.ScopeNote));
+
+        Pick(app, "language:it");
+        Assert.AreEqual(3, model.Rows.Count);
+        Pick(app, "country:US");
+        CollectionAssert.AreEquivalent(new[] { "Copper News", "Meadow News" }, model.Rows.Select(static row => row.Name).ToArray());
+        model.Scope = CompareViewModel.OtherScope;
+        Pick(app, "country:US", "language:it");
+        Assert.AreEqual(CompareViewModel.OtherScope, model.Scope, "a choice is kept while there are picks");
+
+        Pick(app);
+        Assert.AreEqual((false, CompareViewModel.EverythingScope, page), (model.HasPicks, model.Scope, Show(model)));
+        CollectionAssert.AreEqual(numbers, Numbers(model));
+    }
+
+    [TestMethod]
+    public async Task ExportList_FollowsTheScope_AndExportAllDoesNot()
+    {
+        var (app, model) = await ComparedAsync(Mixed, Plain);
+        await using var _ = app;
+        var all = model.Rows.Count;
+        Pick(app, "language:it");
+
+        await model.ExportListCommand.ExecuteAsync(null);
+        await model.ExportCommand.ExecuteAsync(null);
+
+        int Lines(string pattern) => File.ReadAllText(Directory.GetFiles(model.ExportFolder, pattern).Single()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length - 1;
+        Assert.AreEqual((3, all), (Lines("comparison-list-*"), Lines("comparison-2*")));
+    }
+
+    [TestMethod]
+    public async Task AnAnswer_KeepsTheScope_AndMayMoveATitle()
+    {
+        var (app, model) = await ComparedAsync(Mixed, Plain);
+        await using var _ = app;
+        Pick(app, "language:it");
+        model.Selected = model.Rows.Single(static row => row.Name == "Harbor Uno HD");
+
+        await model.RejectCommand.ExecuteAsync(null);
+
+        Assert.AreEqual((CompareViewModel.MineScope, "2|0"), (model.Scope, Cells(model, "Channels", "Has")));
+        model.Scope = CompareViewModel.UnknownScope;
+        Assert.IsTrue(model.Rows.Any(static row => row.Name == "Harbor Uno FHD"), "on its own, nothing says what it is");
+    }
+
+    [TestMethod]
+    public async Task TitlesOfAKindOnlyOneSourceKnows_AreJudgedAlone()
+    {
+        var (app, model) = await ComparedAsync(Mixed, Plain);
+        await using var _ = app;
+        var whole = await app.Services.GetRequiredService<ComparisonService>().CompareAsync(model.Choices.Select(static choice => choice.Source).ToList(), null, CancellationToken.None);
+        var comparison = whole with
+        {
+            Sides = [whole.Sides[0], whole.Sides[1] with { Imported = new HashSet<CatalogSection> { CatalogSection.Live } }],
+            Rows = whole.Rows.Where(static row => row.Row.Kind != WorkKind.Movie).ToList(),
+        };
+        var picks = new PickSet([Analysis.Interests.Pick.Parse("language:it")!]);
+
+        string Movies(Interest interest) => string.Join(',', comparison.Only(picks, interest).Works(0).Where(static work => work.Kind == WorkKind.Movie).Select(static work => work.Name));
+        Assert.AreEqual(("Copper Sky (2019)", "", "Quiet Lake (2011)"), (Movies(Interest.Mine), Movies(Interest.Other), Movies(Interest.Unknown)));
+        Assert.IsNull(comparison.Only(picks, Interest.Mine).Totals(0, WorkKind.Movie), "still nothing to compare them with");
     }
 }

@@ -13,6 +13,17 @@
                 <Label Text="Nothing imported yet. Add a provider and import it to see its numbers here." />
                 <Button Text="Go to Sources" Clicked="OnGoToSources" HorizontalOptions="Start" />
             </VerticalStackLayout>
+            <Button Text="{Binding Interests.Summary}" Command="{Binding Interests.ToggleCommand}" Style="{StaticResource Link}"
+                    ToolTipProperties.Text="Countries, regions and languages to count separately">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsEmpty}" Value="True">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                    <DataTrigger TargetType="Button" Binding="{Binding Drill.IsOpen}" Value="True">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
         </VerticalStackLayout>
 
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
@@ -21,6 +32,9 @@
                     <Setter Property="IsVisible" Value="False" />
                 </DataTrigger>
                 <DataTrigger TargetType="Border" Binding="{Binding Drill.IsOpen}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+                <DataTrigger TargetType="Border" Binding="{Binding Interests.IsOpen}" Value="True">
                     <Setter Property="IsVisible" Value="False" />
                 </DataTrigger>
             </Border.Triggers>
@@ -82,6 +96,9 @@
                 <DataTrigger TargetType="Border" Binding="{Binding Drill.IsOpen}" Value="True">
                     <Setter Property="IsVisible" Value="False" />
                 </DataTrigger>
+                <DataTrigger TargetType="Border" Binding="{Binding Interests.IsOpen}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
             </Border.Triggers>
             <VerticalStackLayout Spacing="8">
                 <Label Text="{Binding SelectedText}" />
@@ -95,5 +112,6 @@
         </Border>
 
         <pages:DrillView Grid.Row="1" Grid.RowSpan="2" BindingContext="{Binding Drill}" />
+        <pages:InterestsView Grid.Row="1" Grid.RowSpan="2" BindingContext="{Binding Interests}" />
     </Grid>
 </ContentPage>

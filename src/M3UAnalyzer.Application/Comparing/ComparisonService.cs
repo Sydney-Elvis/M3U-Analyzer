@@ -1,5 +1,6 @@
 using M3UAnalyzer.Analysis.Counts;
 using M3UAnalyzer.Analysis.Guides;
+using M3UAnalyzer.Analysis.Interests;
 using M3UAnalyzer.Analysis.Matching;
 using M3UAnalyzer.Application.Counts;
 using M3UAnalyzer.Data.Catalog;
@@ -37,6 +38,26 @@ public sealed record ComparedRow(TitleRow Row, GuideRow? Guide)
             return works.Count > 1 && works.Any(one => works.Any(other => Matcher.QualityDiffers(one, other)));
         }
     }
+
+    /// <summary>One source that says it is mine is enough: the others have the same title and only say less.</summary>
+    public Interest Judge(PickSet picks)
+    {
+        ArgumentNullException.ThrowIfNull(picks);
+        var result = Interest.Other;
+        foreach (var work in Row.Cells)
+        {
+            switch (work is null ? Interest.Other : picks.Judge(work.Where))
+            {
+                case Interest.Mine:
+                    return Interest.Mine;
+                case Interest.Unknown:
+                    result = Interest.Unknown;
+                    break;
+            }
+        }
+
+        return result;
+    }
 }
 
 /// <summary>How many titles of one kind a source has, next to the others.</summary>
@@ -48,6 +69,23 @@ public readonly record struct TitleTotals(int Has, int OnlyHere, int Missing, in
 /// <param name="Decisions">The person's answers about any two of these sources.</param>
 public sealed record Comparison(IReadOnlyList<ComparisonSide> Sides, IReadOnlyList<ComparedRow> Rows, IReadOnlyList<RowDecision> Decisions, DateTimeOffset? GuidesFrom)
 {
+    private (PickSet Picks, Interest Interest)? _scope;
+
+    /// <summary>The same comparison with only some of its rows. Nothing is matched again, so picks never change what matches.</summary>
+    public Comparison Only(PickSet picks, Interest interest)
+    {
+        ArgumentNullException.ThrowIfNull(picks);
+        return this with { Rows = Rows.Where(row => row.Judge(picks) == interest).ToList(), _scope = (picks, interest) };
+    }
+
+    /// <summary>The titles of one source, also of kinds that no other source knows. Those are in no row.</summary>
+    public IEnumerable<Work> Works(int side)
+    {
+        var all = Sides[side].Works.Works;
+        return _scope is not { } scope ? all
+            : Rows.Select(row => row.Row.Cells[side]).OfType<Work>().Concat(all.Where(work => !(Knows(work.Kind) && Sides[side].Knows(work.Kind)) && scope.Picks.Judge(work.Where) == scope.Interest));
+    }
+
     /// <summary>A kind can be compared when at least two sources know it.</summary>
     public bool Knows(WorkKind kind) => Sides.Count(side => side.Knows(kind)) >= 2;
 
@@ -100,7 +138,21 @@ public sealed record Comparison(IReadOnlyList<ComparisonSide> Sides, IReadOnlyLi
             }
         }
 
-        return CountTree.Compared(Sides[side].Catalog, kind, Sides[side].Source.Name, only, unsure);
+        var catalog = Sides[side].Catalog;
+        var node = CountTree.Compared(catalog, kind, Sides[side].Source.Name, only, unsure);
+        if (_scope is null)
+        {
+            return node;
+        }
+
+        var kept = Rows.Select(row => row.Row.Cells[side]?.Key).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return Narrow(node);
+
+        CountNode Narrow(CountNode whole)
+        {
+            var entries = whole.Entries.Where(position => catalog.List.Entries[position].WorkKey is { } key && kept.Contains(key)).ToList();
+            return whole with { Count = entries.Count, Entries = entries, Parts = whole.Parts.Select(Narrow).ToList() };
+        }
     }
 }
 

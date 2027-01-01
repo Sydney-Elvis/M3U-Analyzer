@@ -58,6 +58,7 @@ public sealed class ContentKindTests
         {
             var (code, region, languages) = Facts(place!);
             Assert.IsTrue(!region || PlaceNames.Place(code) != code, code);
+            Assert.AreEqual(region, PlaceNames.Country(code) is null, code);
             foreach (var language in languages)
             {
                 Assert.AreNotEqual(language, PlaceNames.Language(language), $"{code}: {language}");

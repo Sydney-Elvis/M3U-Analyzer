@@ -1,3 +1,5 @@
+using M3UAnalyzer.Analysis.Interests;
+using M3UAnalyzer.Application.Interests;
 using M3UAnalyzer.Application.Tests.TestSupport;
 using M3UAnalyzer.Application.ViewModels;
 using M3UAnalyzer.Data.Sources;
@@ -272,5 +274,105 @@ public sealed class OverviewViewModelTests
         await ImportAsync(app, "Alpha", 4);
         await model.RefreshAsync();
         Assert.IsFalse(model.Drill.IsOpen);
+    }
+
+    private static async Task ImportMixedAsync(TestApp app, string name = "Alpha")
+    {
+        var file = Path.Combine(app.Paths.DataDirectory, name + ".m3u");
+        (string Group, string Title, string Path)[] entries =
+        [
+            ("USA | News", "Orbit News", "live/u/p/1.ts"), ("USA | News", "Summit TV", "live/u/p/2.ts"), ("ITALY", "Orbit Uno", "live/u/p/3.ts"),
+            ("Canada", "CA | (IT) Orbit Due", "live/u/p/4.ts"), ("Favourites", "Harbor TV", "live/u/p/5.ts"), ("24/7 | Drama", "Lake House", "live/u/p/6.ts"),
+            ("IT | Movies", "Copper Sky (2019)", "movie/u/p/7.mp4"), ("Comedy", "Red Cup (2019)", "movie/u/p/8.mp4"), ("Shows", "Blue Cup S01E01", "series/u/p/9.mp4"),
+        ];
+        await File.WriteAllTextAsync(file, "#EXTM3U\n" + string.Concat(entries.Select(static entry => $"#EXTINF:-1 group-title=\"{entry.Group}\",{entry.Title}\nhttp://example.invalid/{entry.Path}\n")));
+        await app.ImportAsync(SourceConnection.ForPlaylistFile(name, file));
+    }
+
+    private static void Pick(OverviewViewModel model, string name, bool picked = true) => model.Interests.Rows.Single(row => row.IsChoice && row.Name == name).IsPicked = picked;
+
+    private static string ForYou(OverviewViewModel model) =>
+        string.Join(" | ", model.Rows.Where(static row => row.Key.StartsWith("interest", StringComparison.Ordinal)).Select(static row => row.Cells[0].Text));
+
+    [TestMethod]
+    public async Task Picks_CountWhatIsForYou_AndLeaveTheOtherRowsAlone()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportMixedAsync(app);
+        var model = await OpenAsync(app);
+        var before = model.Rows.ToArray();
+        var texts = before.Select(static row => row.Cells[0].Text).ToArray();
+        Assert.AreEqual("Contents", before[0].Title, "no picks: the page is as it was");
+        Assert.AreEqual("Choose what you're interested in…", model.Interests.Summary);
+
+        await model.Interests.ToggleCommand.ExecuteAsync(null);
+        Pick(model, "Italian");
+        Assert.AreEqual("2 (40.0%) | 2 (40.0%) | 1 (20.0%) | 1 | None labelled", ForYou(model));
+        Assert.AreEqual(("For you", "I'm interested in: Italian"), (model.Rows[0].Title, model.Interests.Summary));
+        CollectionAssert.AreEqual(before, model.Rows.Skip(6).ToArray());
+        CollectionAssert.AreEqual(texts, before.Select(static row => row.Cells[0].Text).ToArray());
+
+        Pick(model, "United States");
+        Assert.AreEqual("4 (80.0%) | 0 (0.0%) | 1 (20.0%) | 1 | None labelled", ForYou(model));
+
+        await model.Interests.CloseCommand.ExecuteAsync(null);
+        await OpenAsync(model, "interest-live");
+        Assert.AreEqual("Alpha › Channels for you: 4", string.Join(' ', model.Drill.Path.Select(static step => step.Title)));
+        Assert.AreEqual(4, model.Drill.Rows.Count);
+
+        await model.Interests.ClearCommand.ExecuteAsync(null);
+        Assert.IsFalse(model.Drill.IsOpen, "the opened number was about the old picks");
+        CollectionAssert.AreEqual(before, model.Rows.ToArray());
+        Assert.IsNull(model.Selected);
+    }
+
+    [TestMethod]
+    public async Task Picks_AreOfferedFromWhatTheSourcesHave_AndCanBeSearched()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportMixedAsync(app);
+        var model = await OpenAsync(app);
+        await model.Interests.ToggleCommand.ExecuteAsync(null);
+
+        Assert.AreEqual(
+            "Languages: | English 2 channels | Italian 2 channels | Countries: | United States 2 channels | Canada 1 channel | Italy 1 channel",
+            string.Join(" | ", model.Interests.Rows.Select(static row => row.IsHeading ? row.Name + ":" : $"{row.Name} {row.Detail}")));
+
+        model.Interests.SearchText = "ital";
+        Assert.AreEqual("Languages,Italian,Countries,Italy", string.Join(',', model.Interests.Rows.Select(static row => row.Name)));
+        Pick(model, "Italy");
+        model.Interests.SearchText = string.Empty;
+        Assert.IsTrue(model.Interests.Rows.Single(static row => row.Name == "Italy").IsPicked);
+        Pick(model, "Italy", picked: false);
+        Assert.AreEqual("Contents", model.Rows[0].Title);
+    }
+
+    [TestMethod]
+    public async Task Picks_SayUnknownForWhatWasNotImported()
+    {
+        await using var app = await TestApp.StartAsync();
+        app.Provider.Overrides["xtream/live_streams.json"] = "not json";
+        await app.ImportAsync(SourceConnection.ForXtream("Broken", "http://example.invalid:8080", "alice", "s3cret"));
+        var store = app.Services.GetRequiredService<InterestStore>();
+        store.Save(new PickSet([Analysis.Interests.Pick.Parse("language:it")!]));
+
+        var model = await OpenAsync(app);
+
+        StringAssert.StartsWith(ForYou(model), "Unknown | Unknown | Unknown | ");
+        model.Selected = model.Rows[1];
+        Assert.IsFalse(model.Columns[0].CanOpen);
+    }
+
+    [TestMethod]
+    public async Task DamagedPicks_AreReportedOnThePage()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportAsync(app, "Alpha", 1);
+        await File.WriteAllTextAsync(Path.Combine(app.Paths.DataDirectory, "interests.json"), "not json");
+
+        var model = await OpenAsync(app);
+
+        StringAssert.StartsWith(model.Status, "Your interests could not be read");
+        Assert.AreEqual("Contents", model.Rows[0].Title);
     }
 }

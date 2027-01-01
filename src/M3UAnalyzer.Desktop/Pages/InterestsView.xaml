@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
+             x:Class="M3UAnalyzer.Desktop.Pages.InterestsView"
+             x:DataType="vm:InterestsViewModel"
+             IsVisible="{Binding IsOpen}">
+    <Border Style="{StaticResource Card}" Padding="0">
+        <Grid RowDefinitions="Auto,Auto,*">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="10">
+                <Entry Placeholder="Search for a country, region or language" Text="{Binding SearchText}" />
+                <Button Grid.Column="1" Text="Clear all" Command="{Binding ClearCommand}" />
+                <Button Grid.Column="2" Text="Done" Command="{Binding CloseCommand}" />
+            </Grid>
+            <VerticalStackLayout Grid.Row="1" Padding="10,0,10,10" Spacing="4">
+                <Label Text="Pick as many as you like. A language also finds channels from other countries, such as Italian channels from Canada. Nothing is deleted or imported again." />
+                <Label Text="{Binding Status}" />
+            </VerticalStackLayout>
+            <CollectionView Grid.Row="2" ItemsSource="{Binding Rows}" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Nothing found." Padding="12" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PickRow">
+                        <Grid ColumnDefinitions="40,260,*" ColumnSpacing="8" Padding="12,0" HeightRequest="34">
+                            <Label Grid.ColumnSpan="3" Text="{Binding Name}" IsVisible="{Binding IsHeading}" FontAttributes="Bold" VerticalOptions="Center" />
+                            <CheckBox IsChecked="{Binding IsPicked}" IsVisible="{Binding IsChoice}" VerticalOptions="Center" SemanticProperties.Description="{Binding Name}" />
+                            <Label Grid.Column="1" Text="{Binding Name}" IsVisible="{Binding IsChoice}" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="{Binding Detail}" IsVisible="{Binding IsChoice}" Opacity="0.7" VerticalOptions="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+    </Border>
+</ContentView>
