@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using M3UAnalyzer.Application.Catalog;
+using M3UAnalyzer.Application.Exports;
 using M3UAnalyzer.Application.Guides;
 using M3UAnalyzer.Data.Catalog;
 using M3UAnalyzer.Data.Sources;
@@ -39,6 +40,8 @@ public sealed class BrowseViewModel : ObservableObject
     private readonly CatalogQueries _queries;
     private readonly CatalogIndexer _indexer;
     private readonly GuideQueries _guides;
+    private readonly CatalogExporter _exporter;
+    private readonly TimeProvider _time;
     private List<GroupRow> _allGroups = [];
     private SourceSummary? _source;
     private string _type = AllTypes;
@@ -52,18 +55,30 @@ public sealed class BrowseViewModel : ObservableObject
     private int _request;
     private string _status = "Choose a source.";
     private CatalogListItem? _selectedItem;
+    private bool _isExporting;
 
-    public BrowseViewModel(SourceRepository sources, CatalogQueries queries, CatalogIndexer indexer, GuideQueries guides)
+    public BrowseViewModel(SourceRepository sources, CatalogQueries queries, CatalogIndexer indexer, GuideQueries guides, CatalogExporter exporter, AppPaths paths, TimeProvider time)
     {
+        ArgumentNullException.ThrowIfNull(paths);
         _sources = sources;
         _queries = queries;
         _indexer = indexer;
         _guides = guides;
+        _exporter = exporter;
+        _time = time;
+        ExportFolder = Path.Combine(paths.DataDirectory, "exports");
+        ExportCommand = new AsyncCommand(_ => ExportAsync(), _ => !IsExporting && _source?.CurrentSnapshotId is not null, Report);
         NextPageCommand = new AsyncCommand(_ => GoAsync(_page + 1), _ => _page * PageSize < _total, Report);
         PreviousPageCommand = new AsyncCommand(_ => GoAsync(_page - 1), _ => _page > 1, Report);
         SearchCommand = new AsyncCommand(_ => GoAsync(1), null, Report);
         ClearGroupsCommand = new AsyncCommand(_ => ClearGroupsAsync(), null, Report);
     }
+
+    /// <summary>Raised when an export ends, well or not.</summary>
+    public event EventHandler<ExportNotice>? Exported;
+
+    /// <summary>Where Export writes. The window points this somewhere easy to find.</summary>
+    public string ExportFolder { get; set; }
 
     public ObservableCollection<SourceSummary> Sources { get; } = [];
 
@@ -84,6 +99,21 @@ public sealed class BrowseViewModel : ObservableObject
     public AsyncCommand SearchCommand { get; }
 
     public AsyncCommand ClearGroupsCommand { get; }
+
+    /// <summary>Exports every group and every entry of the chosen source, whatever the filters show.</summary>
+    public AsyncCommand ExportCommand { get; }
+
+    public bool IsExporting
+    {
+        get => _isExporting;
+        private set
+        {
+            if (Set(ref _isExporting, value))
+            {
+                ExportCommand.Refresh();
+            }
+        }
+    }
 
     public string Status { get => _status; private set => Set(ref _status, value); }
 
@@ -224,6 +254,7 @@ public sealed class BrowseViewModel : ObservableObject
         }
 
         Raise(nameof(Source));
+        ExportCommand.Refresh();
     }
 
     public async Task SelectSourceAsync(SourceSummary source)
@@ -236,6 +267,7 @@ public sealed class BrowseViewModel : ObservableObject
 
         _source = source;
         Raise(nameof(Source));
+        ExportCommand.Refresh();
         var request = ++_request;
         Items.Clear();
         Detail.Clear();
@@ -270,6 +302,35 @@ public sealed class BrowseViewModel : ObservableObject
         Raise(nameof(SelectedGroupCount));
         ShowGroups();
         await GoAsync(1);
+    }
+
+    private async Task ExportAsync()
+    {
+        if (_source is not { } source)
+        {
+            return;
+        }
+
+        ExportNotice notice;
+        IsExporting = true;
+        Status = "Exporting…";
+        try
+        {
+            var files = await Task.Run(() => _exporter.WriteAsync(source, ExportFolder, _time.GetLocalNow(), null, CancellationToken.None));
+            notice = ExportNotice.Done($"{source.Name}: {files.GroupCount:N0} groups and {files.EntryCount:N0} entries exported.", files.Groups, files.Entries);
+            Status = $"Exported to {ExportFolder}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            notice = ExportNotice.Failed(ExportFolder);
+            Status = "The export failed.";
+        }
+        finally
+        {
+            IsExporting = false;
+        }
+
+        Exported?.Invoke(this, notice);
     }
 
     public async Task GoAsync(int page)

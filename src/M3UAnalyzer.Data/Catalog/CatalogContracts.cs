@@ -44,3 +44,25 @@ public sealed record ItemDetail(
     int? TimeShiftHours,
     string? Feed,
     string? RegionTags);
+
+public sealed record GroupLink(long GroupId, long ItemId);
+
+/// <summary>One entry as it is exported. Has no stream address and no stream key.</summary>
+public sealed record ExportItem(
+    long ItemId,
+    int Ordinal,
+    ContentType ContentType,
+    ContentTypeBasis Basis,
+    string RawTitle,
+    string DisplayTitle,
+    string? TvgId,
+    string? TvgName,
+    int? Year,
+    string? ContainerExtension,
+    IReadOnlyDictionary<string, string> Attributes,
+    string? BaseKey,
+    string? Prefix,
+    VideoQuality Quality,
+    int? TimeShiftHours,
+    string? Feed,
+    string? RegionTags);

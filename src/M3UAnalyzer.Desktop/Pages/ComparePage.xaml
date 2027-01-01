@@ -20,7 +20,7 @@
                     </BindableLayout.ItemTemplate>
                 </HorizontalStackLayout>
                 <Button Grid.Column="1" Text="Compare" Command="{Binding CompareCommand}" />
-                <Button Grid.Column="2" Text="Export CSV" Command="{Binding ExportCommand}" />
+                <Button Grid.Column="2" Text="Export all" Command="{Binding ExportCommand}" ToolTipProperties.Text="Every title of this comparison, as a CSV file." />
                 <ActivityIndicator Grid.Column="3" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
                 <Label Grid.Column="4" Text="{Binding Status}" VerticalOptions="Center" FontSize="12" />
             </Grid>
@@ -143,13 +143,14 @@
 
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" IsVisible="{Binding Drill.IsClosed}">
             <Grid RowDefinitions="Auto,Auto,*">
-                <Grid ColumnDefinitions="150,210,180,*,Auto,Auto" ColumnSpacing="8" Padding="10">
+                <Grid ColumnDefinitions="150,210,180,*,Auto,Auto,Auto" ColumnSpacing="8" Padding="10">
                     <Picker ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" />
                     <Picker Grid.Column="1" ItemsSource="{Binding Results}" SelectedItem="{Binding Result}" />
                     <Picker Grid.Column="2" ItemsSource="{Binding GuideResults}" SelectedItem="{Binding GuideResult}" />
                     <Entry Grid.Column="3" Placeholder="Search names" Text="{Binding SearchText}" ClearButtonVisibility="WhileEditing" />
                     <Label Grid.Column="4" Text="{Binding OpenedText}" IsVisible="{Binding HasOpened}" VerticalOptions="Center" FontAttributes="Bold" />
                     <Button Grid.Column="5" Text="Show all" Command="{Binding ShowAllCommand}" IsVisible="{Binding HasOpened}" />
+                    <Button Grid.Column="6" Text="Export list" Command="{Binding ExportListCommand}" ToolTipProperties.Text="Only the titles these filters leave, on all pages, as a CSV file." />
                 </Grid>
                 <Grid Grid.Row="1" ColumnSpacing="8" Style="{StaticResource HeaderRow}">
                     <Grid.ColumnDefinitions>

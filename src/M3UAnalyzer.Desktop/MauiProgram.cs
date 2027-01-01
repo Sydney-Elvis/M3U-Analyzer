@@ -51,7 +51,7 @@ public static class MauiProgram
         // Exports go somewhere easy to find, unless the app is being tried with another data folder.
         if (string.IsNullOrWhiteSpace(folder))
         {
-            app.Services.GetRequiredService<CompareViewModel>().ExportFolder =
+            app.Services.GetRequiredService<CompareViewModel>().ExportFolder = app.Services.GetRequiredService<BrowseViewModel>().ExportFolder =
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "M3UAnalyzer");
         }
 

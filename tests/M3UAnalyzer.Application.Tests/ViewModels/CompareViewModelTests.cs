@@ -216,6 +216,28 @@ public sealed class CompareViewModelTests
     }
 
     [TestMethod]
+    public async Task ExportList_HasOnlyTheRowsTheFiltersLeave_AndTellsTheWindow()
+    {
+        var (app, model) = await ComparedAsync(First, Second, Third);
+        await using var _ = app;
+        model.Result = "Only in Gamma";
+        var rows = model.Rows.Count;
+        M3UAnalyzer.Application.Exports.ExportNotice? notice = null;
+        model.Exported += (_, ended) => notice = ended;
+
+        await model.ExportListCommand.ExecuteAsync(null);
+
+        Assert.IsNotNull(notice?.File);
+        StringAssert.StartsWith(Path.GetFileName(notice.File), "comparison-list-");
+        var lines = (await File.ReadAllTextAsync(notice.File)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.IsTrue(rows is > 0 and < 4);
+        Assert.AreEqual(rows + 1, lines.Length);
+        Assert.IsTrue(lines.Skip(1).All(static line => line.Contains("Only in Gamma", StringComparison.Ordinal)));
+        model.SearchText = "nothing has this name";
+        Assert.IsFalse(model.ExportListCommand.CanExecute(null));
+    }
+
+    [TestMethod]
     public async Task APicker_CannotChangeAFilterWhileItsListIsReplaced()
     {
         var (app, model) = await ComparedAsync(First, Second, Third);

@@ -16,6 +16,7 @@ public partial class BrowsePage : ContentPage
         _typing.Tick += async (_, _) => await model.SearchCommand.ExecuteAsync(null);
         InitializeComponent();
         BindingContext = _model = model;
+        model.Exported += async (_, notice) => await ExportDialog.ShowAsync(this, notice);
     }
 
     protected override async void OnAppearing()

@@ -3,6 +3,7 @@ using M3UAnalyzer.Analysis.Guides;
 using M3UAnalyzer.Analysis.Matching;
 using M3UAnalyzer.Analysis.Presentation;
 using M3UAnalyzer.Application.Comparing;
+using M3UAnalyzer.Application.Exports;
 using M3UAnalyzer.Application.Guides;
 using M3UAnalyzer.Data.Sources;
 using M3UAnalyzer.Domain.Catalog;
@@ -70,12 +71,16 @@ public sealed class CompareViewModel : ObservableObject
         RejectCommand = new AsyncCommand(_ => DecideAsync(false), _ => !IsBusy && _selectedLink is { Answer: not false }, Report);
         ForgetCommand = new AsyncCommand(_ => DecideAsync(null), _ => !IsBusy && _selectedLink is { Answer: not null }, Report);
         ClearAnswersCommand = new AsyncCommand(_ => ClearAsync(), _ => !IsBusy && AnswerCount > 0, Report);
-        ExportCommand = new AsyncCommand(_ => ExportAsync(), _ => !IsBusy && _comparison is not null, Report);
+        ExportCommand = new AsyncCommand(_ => ExportAsync(onlyList: false), _ => !IsBusy && _comparison is not null, Report);
+        ExportListCommand = new AsyncCommand(_ => ExportAsync(onlyList: true), _ => !IsBusy && _filtered.Count > 0, Report);
         OpenTotalCommand = new AsyncCommand(cell => (cell as TotalCell)?.Open?.Invoke() ?? Task.CompletedTask, null, Report);
         ShowAllCommand = new AsyncCommand(_ => ShowAllAsync(), null, Report);
         NextPageCommand = new AsyncCommand(_ => GoAsync(_page + 1), _ => _page * PageSize < _filtered.Count, Report);
         PreviousPageCommand = new AsyncCommand(_ => GoAsync(_page - 1), _ => _page > 1, Report);
     }
+
+    /// <summary>Raised when an export ends, well or not. The window shows it, because a line of text is easily missed.</summary>
+    public event EventHandler<ExportNotice>? Exported;
 
     /// <summary>Where Export writes. The window points this somewhere easy to find.</summary>
     public string ExportFolder { get; set; }
@@ -121,7 +126,11 @@ public sealed class CompareViewModel : ObservableObject
 
     public AsyncCommand ClearAnswersCommand { get; }
 
+    /// <summary>Exports every row.</summary>
     public AsyncCommand ExportCommand { get; }
+
+    /// <summary>Exports the rows the filters leave, on all pages.</summary>
+    public AsyncCommand ExportListCommand { get; }
 
     /// <summary>Takes the <see cref="TotalCell"/> that was pressed.</summary>
     public AsyncCommand OpenTotalCommand { get; }
@@ -353,15 +362,35 @@ public sealed class CompareViewModel : ObservableObject
         }
     }
 
-    private async Task ExportAsync()
+    private async Task ExportAsync(bool onlyList)
     {
         if (_comparison is not { } comparison)
         {
             return;
         }
 
-        var file = await Task.Run(() => ComparisonExporter.WriteAsync(comparison, ExportFolder, _time.GetUtcNow().UtcDateTime, CancellationToken.None));
-        Status = $"Exported to {file}";
+        var rows = onlyList ? _filtered : comparison.Rows;
+        var name = $"comparison-{(onlyList ? "list-" : string.Empty)}{CsvFile.Stamp(_time.GetLocalNow())}.csv";
+        ExportNotice notice;
+        IsBusy = true;
+        Status = "Exporting…";
+        try
+        {
+            var file = await Task.Run(() => ComparisonExporter.WriteAsync(comparison, rows, ExportFolder, name, CancellationToken.None));
+            notice = ExportNotice.Done($"{rows.Count:N0} {(rows.Count == 1 ? "title" : "titles")} exported.", file);
+            Status = $"Exported to {file}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            notice = ExportNotice.Failed(ExportFolder);
+            Status = "The export failed.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        Exported?.Invoke(this, notice);
     }
 
     private async Task ShowAsync(Comparison? comparison, bool keepPlace = false)
@@ -814,7 +843,7 @@ public sealed class CompareViewModel : ObservableObject
 
     private void RefreshCommands()
     {
-        foreach (var command in new[] { CompareCommand, ConfirmCommand, RejectCommand, ForgetCommand, ClearAnswersCommand, ExportCommand, NextPageCommand, PreviousPageCommand })
+        foreach (var command in new[] { CompareCommand, ConfirmCommand, RejectCommand, ForgetCommand, ClearAnswersCommand, ExportCommand, ExportListCommand, NextPageCommand, PreviousPageCommand })
         {
             command.Refresh();
         }

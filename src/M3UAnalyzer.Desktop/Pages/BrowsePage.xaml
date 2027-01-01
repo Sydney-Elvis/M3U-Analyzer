@@ -12,7 +12,7 @@
     </ContentPage.Resources>
     <Grid ColumnDefinitions="330,*,320" RowDefinitions="Auto,*,Auto" Padding="16" ColumnSpacing="12" RowSpacing="12">
         <Border Grid.ColumnSpan="3" Style="{StaticResource Card}">
-        <Grid ColumnDefinitions="200,140,140,*,Auto,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="200,140,140,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
             <Picker Title="Source" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}"
                     ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
             <Picker Grid.Column="1" ItemsSource="{Binding Types}" SelectedItem="{Binding Type}" />
@@ -21,6 +21,9 @@
                    ReturnCommand="{Binding SearchCommand}" ClearButtonVisibility="WhileEditing" />
             <CheckBox Grid.Column="4" IsChecked="{Binding SortByTitle}" />
             <Label Grid.Column="5" Text="Sort by name" VerticalOptions="Center" />
+            <ActivityIndicator Grid.Column="6" IsRunning="{Binding IsExporting}" IsVisible="{Binding IsExporting}" />
+            <Button Grid.Column="7" Text="Export source" Command="{Binding ExportCommand}"
+                    ToolTipProperties.Text="Every group and every entry of this source, whatever the filters show, as two CSV files." />
         </Grid>
         </Border>
 

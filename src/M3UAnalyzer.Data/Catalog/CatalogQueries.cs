@@ -138,6 +138,65 @@ public sealed class CatalogQueries(string connectionString)
             Text(reader, 16));
     }
 
+    /// <summary>Every entry of a snapshot, in the provider's order.</summary>
+    public async Task<IReadOnlyList<ExportItem>> GetExportItemsAsync(string snapshotId, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT i.Id, i.Ordinal, i.ContentType, i.ContentTypeBasis, i.RawTitle, i.DisplayTitle, i.TvgId, i.TvgName, i.Year, i.ContainerExtension,
+                   i.AttributesJson, d.BaseKey, d.Prefix, d.Quality, d.TimeShiftHours, d.Feed, d.RegionTags
+            FROM Items i LEFT JOIN ItemDerived d ON d.ItemId = i.Id
+            WHERE i.SnapshotId = $snapshot ORDER BY i.Ordinal, i.Id;
+            """;
+        command.Parameters.AddWithValue("$snapshot", snapshotId);
+
+        var none = new Dictionary<string, string>(StringComparer.Ordinal);
+        var items = new List<ExportItem>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            items.Add(new ExportItem(
+                reader.GetInt64(0),
+                reader.GetInt32(1),
+                Enum.Parse<ContentType>(reader.GetString(2)),
+                Enum.Parse<ContentTypeBasis>(reader.GetString(3)),
+                reader.GetString(4),
+                reader.GetString(5),
+                Text(reader, 6),
+                Text(reader, 7),
+                Number(reader, 8),
+                Text(reader, 9),
+                (Text(reader, 10) is { } json ? JsonSerializer.Deserialize<Dictionary<string, string>>(json) : null) ?? none,
+                Text(reader, 11),
+                Text(reader, 12),
+                Quality(reader, 13),
+                Number(reader, 14),
+                Text(reader, 15),
+                Text(reader, 16)));
+        }
+
+        return items;
+    }
+
+    /// <summary>Which entry is in which group. An entry can be in several.</summary>
+    public async Task<IReadOnlyList<GroupLink>> GetGroupLinksAsync(string snapshotId, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT ig.GroupId, ig.ItemId FROM ItemGroups ig JOIN CatalogGroups g ON g.Id = ig.GroupId WHERE g.SnapshotId = $snapshot ORDER BY ig.GroupId, ig.ItemId;";
+        command.Parameters.AddWithValue("$snapshot", snapshotId);
+
+        var links = new List<GroupLink>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            links.Add(new GroupLink(reader.GetInt64(0), reader.GetInt64(1)));
+        }
+
+        return links;
+    }
+
     private static string BuildWhere(CatalogQuery query, SqliteCommand command)
     {
         var where = new StringBuilder("WHERE i.SnapshotId = $snapshot");
