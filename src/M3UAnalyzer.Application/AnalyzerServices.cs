@@ -1,6 +1,7 @@
 using M3UAnalyzer.Application.Catalog;
 using M3UAnalyzer.Application.Comparing;
 using M3UAnalyzer.Application.Connections;
+using M3UAnalyzer.Application.Counts;
 using M3UAnalyzer.Application.Guides;
 using M3UAnalyzer.Application.Imports;
 using M3UAnalyzer.Application.ViewModels;
@@ -44,6 +45,7 @@ public static class AnalyzerServices
         services.AddSingleton<SnapshotReportQueries>();
         services.AddSingleton(provider => new CompareQueries(provider.GetRequiredService<IDbContextFactory<AnalyzerDbContext>>(), AnalyzerDatabase.CreateConnectionString(paths.DatabaseFile)));
         services.AddSingleton<ComparisonService>();
+        services.AddSingleton<CountService>();
         services.AddSingleton<CompareViewModel>();
         services.AddSingleton<ReportService>();
         services.AddSingleton<SourcesViewModel>();

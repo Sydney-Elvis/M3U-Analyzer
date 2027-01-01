@@ -4,9 +4,13 @@ using M3UAnalyzer.Domain.Reports;
 
 namespace M3UAnalyzer.Analysis.Reports;
 
-public sealed record OverviewCard(string Key, string Title, MetricDisplay Value, string Definition);
+public sealed record OverviewCard(string Key, string Title, MetricDisplay Value, string Definition)
+{
+    /// <summary>The entries counted, when the card counts some and they are known.</summary>
+    public IReadOnlyList<long> ItemIds { get; init; } = [];
+}
 
-public sealed record OverviewReport(string SourceName, string Freshness, IReadOnlyList<OverviewCard> Sections, IReadOnlyList<OverviewCard> Account);
+public sealed record OverviewReport(string SourceName, string Freshness, IReadOnlyList<OverviewCard> Sections, IReadOnlyList<OverviewCard> Account, OverviewCard UnknownType);
 
 /// <summary>Turns counted facts into display-ready cards. Unknown is never shown as zero.</summary>
 public static class OverviewReportBuilder
@@ -31,7 +35,13 @@ public static class OverviewReportBuilder
         };
 
         var freshness = "Imported " + DisplayFormatter.Age(aggregates.FinishedUtc ?? aggregates.StartedUtc, nowUtc);
-        return new OverviewReport(aggregates.SourceName, freshness, sections, account);
+        var imported = aggregates.Sections.Any(static section => section.Section != CatalogSection.Epg && section.Status == SectionStatus.Ok);
+        var unknown = new OverviewCard(
+            "section-unknown",
+            "Entries of unknown type",
+            DisplayFormatter.Section(imported ? SectionStatus.Ok : null, aggregates.UnknownTypeItems, null),
+            "Neither the provider nor the address says what these are. Compare leaves them out.");
+        return new OverviewReport(aggregates.SourceName, freshness, sections, account, unknown);
     }
 
     private static OverviewCard Section(SnapshotAggregates aggregates, CatalogSection section, string key, string title)

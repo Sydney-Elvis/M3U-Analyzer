@@ -44,4 +44,24 @@ public sealed record MatchDecision(string KeyA, string KeyB, bool Confirmed);
 /// <param name="Events">Live entries left out because each is one dated event.</param>
 /// <param name="Headings">Live entries left out because they only head a list.</param>
 /// <param name="Unreadable">Entries left out because nothing remains of the name.</param>
-public sealed record WorkList(IReadOnlyList<Work> Works, int Events, int Headings, int Unreadable);
+/// <param name="Entries">What became of every entry, in the order given.</param>
+public sealed record WorkList(IReadOnlyList<Work> Works, int Events, int Headings, int Unreadable, IReadOnlyList<EntryUse> Entries);
+
+/// <summary>What became of one entry. The first two belong to a work; the others were left out.</summary>
+public enum EntryOutcome
+{
+    /// <summary>The first entry of its work, and the one the work is named after.</summary>
+    Title,
+
+    /// <summary>Another entry of a work that was already there.</summary>
+    Copy,
+
+    Heading,
+    Event,
+    Unreadable,
+    UnknownType,
+}
+
+/// <param name="WorkKey">Null when the entry was left out.</param>
+/// <param name="Quality">What this entry itself advertises. The work has the best of its entries.</param>
+public readonly record struct EntryUse(long ItemId, string? WorkKey, EntryOutcome Outcome, VideoQuality Quality);

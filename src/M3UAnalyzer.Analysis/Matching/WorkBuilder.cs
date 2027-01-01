@@ -10,6 +10,7 @@ public static class WorkBuilder
         ArgumentNullException.ThrowIfNull(items);
 
         var works = new Dictionary<string, Work>(StringComparer.Ordinal);
+        var entries = new List<EntryUse>(items.Count);
         var events = 0;
         var headings = 0;
         var unreadable = 0;
@@ -23,12 +24,14 @@ public static class WorkBuilder
                 {
                     events += channel.Skip == ChannelSkip.Event ? 1 : 0;
                     headings += channel.Skip == ChannelSkip.Heading ? 1 : 0;
+                    entries.Add(new EntryUse(item.ItemId, null, channel.Skip == ChannelSkip.Event ? EntryOutcome.Event : EntryOutcome.Heading, VideoQuality.Unknown));
                     continue;
                 }
 
                 if (channel.Key.Length == 0)
                 {
                     unreadable++;
+                    entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.Unreadable, VideoQuality.Unknown));
                     continue;
                 }
 
@@ -44,6 +47,7 @@ public static class WorkBuilder
                 if (title.Key.Length == 0)
                 {
                     unreadable++;
+                    entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.Unreadable, VideoQuality.Unknown));
                     continue;
                 }
 
@@ -54,9 +58,11 @@ public static class WorkBuilder
             }
             else
             {
+                entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.UnknownType, VideoQuality.Unknown));
                 continue;
             }
 
+            entries.Add(new EntryUse(item.ItemId, work.Key, works.ContainsKey(work.Key) ? EntryOutcome.Copy : EntryOutcome.Title, work.Quality));
             works[work.Key] = works.TryGetValue(work.Key, out var existing)
                 ? existing with
                 {
@@ -67,6 +73,6 @@ public static class WorkBuilder
                 : work;
         }
 
-        return new WorkList([.. works.Values], events, headings, unreadable);
+        return new WorkList([.. works.Values], events, headings, unreadable, entries);
     }
 }

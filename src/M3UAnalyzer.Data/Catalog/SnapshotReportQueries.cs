@@ -12,7 +12,13 @@ public sealed record ReportItem(
     string DisplayTitle,
     string? FirstGroupName,
     string? StreamKey,
-    NameAnalysis Name);
+    NameAnalysis Name,
+    bool MissingTitle,
+    bool NoGuideId,
+    bool DefaultedType);
+
+/// <summary>A group with every entry in it, also those that are in other groups too.</summary>
+public sealed record GroupMembers(long GroupId, string RawName, IReadOnlyList<long> ItemIds);
 
 public sealed record ReportGroup(long GroupId, ContentType ContentType, string RawName, int ItemCount);
 
@@ -117,7 +123,7 @@ public sealed class SnapshotReportQueries(IDbContextFactory<AnalyzerDbContext> c
             from item in db.Items
             join derived in db.ItemDerived on item.Id equals derived.ItemId
             where item.SnapshotId == snapshotId
-            select new { item.Id, item.ContentType, item.DisplayTitle, item.StreamKey, derived }).AsNoTracking().ToListAsync(cancellationToken);
+            select new { item.Id, item.ContentType, item.DisplayTitle, item.StreamKey, item.DisplayTitleIsFallback, NoGuideId = item.TvgId == null, Defaulted = item.ContentTypeBasis == ContentTypeBasis.Defaulted, derived }).AsNoTracking().ToListAsync(cancellationToken);
 
         return rows.Select(row => new ReportItem(
             row.Id,
@@ -133,6 +139,27 @@ public sealed class SnapshotReportQueries(IDbContextFactory<AnalyzerDbContext> c
                 row.derived.Feed,
                 row.derived.RegionTags?.Split(',') ?? [],
                 [],
-                row.derived.RulesVersion))).ToList();
+                row.derived.RulesVersion),
+            row.DisplayTitleIsFallback,
+            row.NoGuideId,
+            row.Defaulted)).ToList();
+    }
+
+    /// <summary>In the order of the ids given. Ids of another snapshot are left out.</summary>
+    public async Task<IReadOnlyList<GroupMembers>> GetGroupMembersAsync(string snapshotId, IReadOnlyCollection<long> groupIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(groupIds);
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var names = await db.CatalogGroups.AsNoTracking().Where(item => item.SnapshotId == snapshotId)
+            .Select(static item => new { item.Id, item.RawName }).ToDictionaryAsync(static item => item.Id, static item => item.RawName, cancellationToken);
+        var wanted = groupIds.ToHashSet();
+        var links = (await (
+            from link in db.ItemGroups
+            join grouping in db.CatalogGroups on link.GroupId equals grouping.Id
+            where grouping.SnapshotId == snapshotId
+            select new { link.GroupId, link.ItemId }).AsNoTracking().ToListAsync(cancellationToken))
+            .Where(link => wanted.Contains(link.GroupId))
+            .ToLookup(static link => link.GroupId, static link => link.ItemId);
+        return groupIds.Where(names.ContainsKey).Select(id => new GroupMembers(id, names[id], links[id].Order().ToList())).ToList();
     }
 }

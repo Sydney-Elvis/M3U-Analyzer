@@ -16,6 +16,11 @@ public sealed record StoredGuide(GuideFacts Facts, IReadOnlyDictionary<long, Gui
 /// <param name="Linked">Live entries that surely have a guide channel. Approximate links are not counted.</param>
 public sealed record GuideOverview(SectionStatus? Status, string? Error, DateTime? ReadUtc, int Channels, int Linked, int LiveEntries, bool CutOff);
 
+/// <summary>What the stored guide says about one live entry.</summary>
+/// <param name="ReadUtc">Null when no guide is stored: unknown, not empty.</param>
+/// <param name="Channel">Null when no guide channel was found for the entry.</param>
+public sealed record ItemGuide(DateTime? ReadUtc, GuideChannelData? Channel, GuideLinkRule? Rule, bool Approximate);
+
 /// <summary>Reads the stored guide, and what linking a guide needs to know about the catalog.</summary>
 public sealed class GuideQueries(string connectionString)
 {
@@ -78,6 +83,37 @@ public sealed class GuideQueries(string connectionString)
         }
 
         return overviews;
+    }
+
+    /// <summary>Null when the entry does not exist or is not live.</summary>
+    public async Task<ItemGuide?> GetItemGuideAsync(long itemId, CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT g.ReadUtc, c.XmltvChannelId, c.Name, c.IsDeclared, c.Programmes, l.Rule, l.Approximate
+            FROM Items i
+            LEFT JOIN Guides g ON g.SnapshotId = i.SnapshotId
+            LEFT JOIN GuideLinks l ON l.ItemId = i.Id
+            LEFT JOIN GuideChannels c ON c.Id = l.GuideChannelId
+            WHERE i.Id = $id AND i.ContentType = 'Live';
+            """;
+        command.Parameters.AddWithValue("$id", itemId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        DateTime? read = reader.IsDBNull(0) ? null : DateTime.SpecifyKind(reader.GetDateTime(0), DateTimeKind.Utc);
+        return read is null || reader.IsDBNull(1)
+            ? new ItemGuide(read, null, null, false)
+            : new ItemGuide(
+                read,
+                new GuideChannelData(reader.GetString(1), reader.GetString(2), reader.GetBoolean(3), ProgrammePack.Unpack(reader.GetFieldValue<byte[]>(4))),
+                Enum.Parse<GuideLinkRule>(reader.GetString(5)),
+                reader.GetBoolean(6));
     }
 
     /// <summary>Null when no guide was stored with this snapshot: unknown, not empty.</summary>

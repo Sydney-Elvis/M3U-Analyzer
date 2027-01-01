@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using M3UAnalyzer.Application.Catalog;
+using M3UAnalyzer.Application.Guides;
 using M3UAnalyzer.Data.Catalog;
 using M3UAnalyzer.Data.Sources;
 using M3UAnalyzer.Domain.Catalog;
@@ -37,6 +38,7 @@ public sealed class BrowseViewModel : ObservableObject
     private readonly SourceRepository _sources;
     private readonly CatalogQueries _queries;
     private readonly CatalogIndexer _indexer;
+    private readonly GuideQueries _guides;
     private List<GroupRow> _allGroups = [];
     private SourceSummary? _source;
     private string _type = AllTypes;
@@ -51,11 +53,12 @@ public sealed class BrowseViewModel : ObservableObject
     private string _status = "Choose a source.";
     private CatalogListItem? _selectedItem;
 
-    public BrowseViewModel(SourceRepository sources, CatalogQueries queries, CatalogIndexer indexer)
+    public BrowseViewModel(SourceRepository sources, CatalogQueries queries, CatalogIndexer indexer, GuideQueries guides)
     {
         _sources = sources;
         _queries = queries;
         _indexer = indexer;
+        _guides = guides;
         NextPageCommand = new AsyncCommand(_ => GoAsync(_page + 1), _ => _page * PageSize < _total, Report);
         PreviousPageCommand = new AsyncCommand(_ => GoAsync(_page - 1), _ => _page > 1, Report);
         SearchCommand = new AsyncCommand(_ => GoAsync(1), null, Report);
@@ -313,7 +316,9 @@ public sealed class BrowseViewModel : ObservableObject
             return;
         }
 
-        var item = await Task.Run(() => _queries.GetItemAsync(selected.ItemId, CancellationToken.None));
+        var (item, guide) = await Task.Run(async () => (
+            await _queries.GetItemAsync(selected.ItemId, CancellationToken.None),
+            await _guides.GetItemGuideAsync(selected.ItemId, CancellationToken.None)));
         if (item is null || _selectedItem != selected)
         {
             return;
@@ -325,6 +330,11 @@ public sealed class BrowseViewModel : ObservableObject
         Add("Groups", string.Join(", ", item.GroupNames));
         Add("Guide id", item.TvgId);
         Add("Guide name", item.TvgName);
+        foreach (var line in guide is null ? [] : GuideText.Describe(guide))
+        {
+            Add(line.Label, line.Value);
+        }
+
         Add("Provider id", item.ProviderItemId);
         Add("Year", item.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Add("File type", item.ContainerExtension);

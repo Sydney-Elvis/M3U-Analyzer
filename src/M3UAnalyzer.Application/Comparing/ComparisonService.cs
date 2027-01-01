@@ -1,4 +1,7 @@
+using M3UAnalyzer.Analysis.Counts;
+using M3UAnalyzer.Analysis.Guides;
 using M3UAnalyzer.Analysis.Matching;
+using M3UAnalyzer.Application.Counts;
 using M3UAnalyzer.Data.Catalog;
 using M3UAnalyzer.Domain.Imports;
 using M3UAnalyzer.Domain.Sources;
@@ -6,8 +9,11 @@ using M3UAnalyzer.Domain.Sources;
 namespace M3UAnalyzer.Application.Comparing;
 
 /// <param name="Imported">The sections this source really has. What it holds in any other section is unknown.</param>
-public sealed record ComparisonSide(SourceSummary Source, WorkList Works, IReadOnlySet<CatalogSection> Imported)
+/// <param name="Guide">Null when no guide is stored: unknown, not empty.</param>
+public sealed record ComparisonSide(SourceSummary Source, CountCatalog Catalog, IReadOnlySet<CatalogSection> Imported, SourceGuide? Guide)
 {
+    public WorkList Works => Catalog.List;
+
     public bool Knows(WorkKind kind) => Imported.Contains(kind switch
     {
         WorkKind.Movie => CatalogSection.Vod,
@@ -16,61 +22,165 @@ public sealed record ComparisonSide(SourceSummary Source, WorkList Works, IReadO
     });
 }
 
-/// <param name="Matches">Holds only the kinds both sources know. A missing section must never look like missing titles.</param>
-public sealed record Comparison(ComparisonSide A, ComparisonSide B, IReadOnlyList<MatchResult> Matches)
+/// <param name="Guide">Null for movies and series, and when no source has a guide.</param>
+public sealed record ComparedRow(TitleRow Row, GuideRow? Guide)
 {
-    public bool Knows(WorkKind kind) => A.Knows(kind) && B.Knows(kind);
+    public string Name => Row.Cells.First(static work => work is not null)?.Name ?? string.Empty;
+
+    public int Present => Row.Cells.Count(static work => work is not null);
+
+    public bool OtherQuality
+    {
+        get
+        {
+            var works = Row.Cells.OfType<Work>().ToList();
+            return works.Count > 1 && works.Any(one => works.Any(other => Matcher.QualityDiffers(one, other)));
+        }
+    }
 }
 
-/// <summary>Compares the current catalogs of two sources.</summary>
-public sealed class ComparisonService(CompareQueries queries)
+/// <summary>How many titles of one kind a source has, next to the others.</summary>
+/// <param name="Missing">Titles that another source surely has and this one does not.</param>
+public readonly record struct TitleTotals(int Has, int OnlyHere, int Missing, int Unsure);
+
+/// <param name="Sides">In the order of the columns.</param>
+/// <param name="Rows">Holds only the kinds at least two sources know. A missing section must never look like missing titles.</param>
+/// <param name="Decisions">The person's answers about any two of these sources.</param>
+public sealed record Comparison(IReadOnlyList<ComparisonSide> Sides, IReadOnlyList<ComparedRow> Rows, IReadOnlyList<RowDecision> Decisions, DateTimeOffset? GuidesFrom)
 {
-    public async Task<Comparison> CompareAsync(SourceSummary a, SourceSummary b, IProgress<string>? progress, CancellationToken cancellationToken)
+    /// <summary>A kind can be compared when at least two sources know it.</summary>
+    public bool Knows(WorkKind kind) => Sides.Count(side => side.Knows(kind)) >= 2;
+
+    /// <summary>True for a source that could have the title but does not.</summary>
+    public bool IsMissing(ComparedRow row, int side)
     {
-        ArgumentNullException.ThrowIfNull(a);
-        ArgumentNullException.ThrowIfNull(b);
-        if (a.Id == b.Id)
+        ArgumentNullException.ThrowIfNull(row);
+        return !row.Row.Unsure && row.Row.Cells[side] is null && Sides[side].Knows(row.Row.Kind);
+    }
+
+    /// <summary>Null when this kind is not known from this source, or there is nothing to compare it with.</summary>
+    public TitleTotals? Totals(int side, WorkKind kind)
+    {
+        if (!Knows(kind) || !Sides[side].Knows(kind))
         {
-            throw new ArgumentException("Choose two different sources.", nameof(b));
+            return null;
         }
 
-        var sideA = await LoadAsync(a, progress, cancellationToken);
-        var sideB = await LoadAsync(b, progress, cancellationToken);
-        progress?.Report("Matching");
-        return await MatchAsync(sideA, sideB, cancellationToken);
+        int has = 0, only = 0, missing = 0, unsure = 0;
+        foreach (var row in Rows)
+        {
+            if (row.Row.Cells[side] is { } work)
+            {
+                if (work.Kind == kind)
+                {
+                    has++;
+                    unsure += row.Row.Unsure ? 1 : 0;
+                    only += !row.Row.Unsure && row.Present == 1 ? 1 : 0;
+                }
+            }
+            else if (row.Row.Kind == kind && IsMissing(row, side))
+            {
+                missing++;
+            }
+        }
+
+        return new TitleTotals(has, only, missing, unsure);
     }
 
-    /// <summary>Stores an answer (null forgets it) and matches again.</summary>
-    public async Task<Comparison> DecideAsync(Comparison comparison, string keyA, string keyB, bool? confirmed, CancellationToken cancellationToken)
+    /// <summary>The same numbers as <see cref="Totals"/>, ready to be opened.</summary>
+    public CountNode Open(int side, WorkKind kind)
+    {
+        var only = new HashSet<string>(StringComparer.Ordinal);
+        var unsure = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in Rows)
+        {
+            if (row.Row.Cells[side] is { } work && (row.Row.Unsure || row.Present == 1))
+            {
+                (row.Row.Unsure ? unsure : only).Add(work.Key);
+            }
+        }
+
+        return CountTree.Compared(Sides[side].Catalog, kind, Sides[side].Source.Name, only, unsure);
+    }
+}
+
+/// <summary>Compares the current catalogs of two to four sources.</summary>
+public sealed class ComparisonService(CompareQueries queries, GuideQueries guides)
+{
+    public async Task<Comparison> CompareAsync(IReadOnlyList<SourceSummary> sources, IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sources.Count is < TitleRows.MinSources or > TitleRows.MaxSources || sources.DistinctBy(static source => source.Id).Count() != sources.Count)
+        {
+            throw new ArgumentException($"Choose {TitleRows.MinSources} to {TitleRows.MaxSources} different sources.", nameof(sources));
+        }
+
+        var sides = new List<ComparisonSide>();
+        foreach (var source in sources)
+        {
+            sides.Add(await LoadAsync(source, progress, cancellationToken));
+        }
+
+        progress?.Report("Matching");
+        return await MatchAsync(sides, cancellationToken);
+    }
+
+    /// <summary>Stores an answer about two works (null forgets it) and matches again. Sources are given by position.</summary>
+    public async Task<Comparison> DecideAsync(Comparison comparison, int first, string firstKey, int second, string secondKey, bool? confirmed, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(comparison);
-        await queries.SetDecisionAsync(comparison.A.Source.Id, comparison.B.Source.Id, keyA, keyB, confirmed, cancellationToken);
-        return await MatchAsync(comparison.A, comparison.B, cancellationToken);
+        await queries.SetDecisionAsync(comparison.Sides[first].Source.Id, comparison.Sides[second].Source.Id, firstKey, secondKey, confirmed, cancellationToken);
+        return await MatchAsync(comparison.Sides, cancellationToken);
     }
 
+    /// <summary>Forgets every answer about any two of these sources.</summary>
     public async Task<Comparison> ClearDecisionsAsync(Comparison comparison, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(comparison);
-        await queries.ClearDecisionsAsync(comparison.A.Source.Id, comparison.B.Source.Id, cancellationToken);
-        return await MatchAsync(comparison.A, comparison.B, cancellationToken);
+        foreach (var (a, b) in Pairs(comparison.Sides))
+        {
+            await queries.ClearDecisionsAsync(a, b, cancellationToken);
+        }
+
+        return await MatchAsync(comparison.Sides, cancellationToken);
     }
 
-    private async Task<Comparison> MatchAsync(ComparisonSide a, ComparisonSide b, CancellationToken cancellationToken)
+    private async Task<Comparison> MatchAsync(IReadOnlyList<ComparisonSide> sides, CancellationToken cancellationToken)
     {
-        var decisions = await queries.GetDecisionsAsync(a.Source.Id, b.Source.Id, cancellationToken);
-        var matches = Matcher.Run(Known(a.Works.Works), Known(b.Works.Works), decisions.Select(static d => new MatchDecision(d.KeyA, d.KeyB, d.Confirmed)).ToList());
-        // Sorted once here, off the window's thread; the screen only filters.
-        return new Comparison(a, b, matches.OrderBy(static m => m.Kind).ThenBy(static m => (m.A ?? m.B)!.Name, StringComparer.OrdinalIgnoreCase).ToList());
+        var decisions = new List<RowDecision>();
+        foreach (var (a, b) in Pairs(sides))
+        {
+            decisions.AddRange((await queries.GetDecisionsAsync(a, b, cancellationToken)).Select(answer => new RowDecision(a, b, answer.KeyA, answer.KeyB, answer.Confirmed)));
+        }
 
-        List<Work> Known(IReadOnlyList<Work> works) => works.Where(work => a.Knows(work.Kind) && b.Knows(work.Kind)).ToList();
+        bool Known(Work work) => sides.Count(side => side.Knows(work.Kind)) >= 2;
+        var rows = TitleRows.Build(
+            sides.Select(side => new RowSource(side.Source.Id, side.Works.Works.Where(work => side.Knows(work.Kind) && Known(work)).ToList())).ToList(),
+            decisions);
+        var compared = GuideComparer.Compare(sides.Select(static side => new GuideSide(side.Works, side.Guide)).ToList(), rows);
+
+        // Sorted once here, off the window's thread; the screen only filters.
+        return new Comparison(
+            sides,
+            rows.Select((row, i) => new ComparedRow(row, compared?.Rows[i])).OrderBy(static row => row.Row.Kind).ThenBy(static row => row.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            decisions,
+            compared?.AtUtc);
     }
+
+    private static IEnumerable<(string A, string B)> Pairs(IReadOnlyList<ComparisonSide> sides) =>
+        sides.SelectMany((side, i) => sides.Skip(i + 1).Select(other => (side.Source.Id, other.Source.Id)));
 
     private async Task<ComparisonSide> LoadAsync(SourceSummary source, IProgress<string>? progress, CancellationToken cancellationToken)
     {
         var snapshotId = source.CurrentSnapshotId ?? throw new ArgumentException("This source has no catalog yet.", nameof(source));
         progress?.Report($"Reading {source.Name}");
-        var items = await queries.GetItemsAsync(snapshotId, cancellationToken);
-        var works = WorkBuilder.Build(items.Select(static item => new MatchInput(item.ItemId, item.ContentType, item.Title, item.Group, item.TmdbId)).ToList());
-        return new ComparisonSide(source, works, await queries.GetImportedSectionsAsync(snapshotId, cancellationToken));
+        var catalog = await CountService.LoadAsync(queries, snapshotId, cancellationToken);
+        var stored = await guides.GetGuideAsync(snapshotId, cancellationToken);
+        var guide = stored is null ? null : new SourceGuide(
+            new DateTimeOffset(stored.Facts.ReadUtc, TimeSpan.Zero),
+            stored.Facts.FingerprintVersion,
+            stored.Channels,
+            stored.Links.ToDictionary(static link => link.Key, static link => new GuideCopyLink(link.Value.ChannelRow, link.Value.Rule, link.Value.Approximate)));
+        return new ComparisonSide(source, catalog, await queries.GetImportedSectionsAsync(snapshotId, cancellationToken), guide);
     }
 }

@@ -40,7 +40,7 @@ public static class GuideReportBuilder
         ArgumentNullException.ThrowIfNull(liveEntries);
 
         var ratings = channels.ToDictionary(static channel => channel.Key, channel => GuideRater.Rate(channel.Value, readUtc));
-        var found = Rows.ToDictionary(static row => row.Key, static _ => new List<string>(), StringComparer.Ordinal);
+        var found = Rows.ToDictionary(static row => row.Key, static _ => new List<GuideReportEntry>(), StringComparer.Ordinal);
         var reach = new List<TimeSpan>();
         var total = 0;
         var unlinked = 0;
@@ -56,7 +56,7 @@ public static class GuideReportBuilder
             var linked = links.TryGetValue(entry.ItemId, out var link);
             var rating = linked && !link.Approximate ? ratings[link.Channel] : null;
             unlinked += linked ? 0 : 1;
-            found[linked && link.Approximate ? "guide-unclear" : Key(rating?.Rating ?? GuideRating.NoListings)].Add(entry.Title);
+            found[linked && link.Approximate ? "guide-unclear" : Key(rating?.Rating ?? GuideRating.NoListings)].Add(entry);
             if (rating?.ReachesUtc is { } until)
             {
                 reach.Add(until - readUtc);
@@ -64,11 +64,14 @@ public static class GuideReportBuilder
         }
 
         reach.Sort();
-        return Rows.Select(row => new OverviewCard(row.Key, row.Title, row.Key == "guide-reach" ? Reach(reach) : Count(row.Key), row.Definition)).ToList();
+        return Rows.Select(row => new OverviewCard(row.Key, row.Title, row.Key == "guide-reach" ? Reach(reach) : Count(row.Key), row.Definition)
+        {
+            ItemIds = found[row.Key].Select(static entry => entry.ItemId).ToList(),
+        }).ToList();
 
         MetricDisplay Count(string key)
         {
-            var titles = found[key];
+            var titles = found[key].Select(static entry => entry.Title).ToList();
             var samples = titles.Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxSamples).ToList();
             if (key == "guide-none" && titles.Count > 0)
             {

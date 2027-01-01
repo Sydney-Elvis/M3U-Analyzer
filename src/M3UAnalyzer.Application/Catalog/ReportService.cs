@@ -31,7 +31,7 @@ public sealed class ReportService(SnapshotReportQueries queries, GuideQueries gu
         var findings = QualityRules.Evaluate(
             aggregates,
             groups.Select(static group => new QualityGroupInput(group.GroupId, group.ContentType, group.RawName, group.ItemCount)).ToList(),
-            items.Select(static item => new QualityItemInput(item.ItemId, item.ContentType, item.DisplayTitle, item.FirstGroupName)).ToList(),
+            items.Select(static item => new QualityItemInput(item.ItemId, item.ContentType, item.DisplayTitle, item.FirstGroupName, item.MissingTitle, item.NoGuideId, item.DefaultedType)).ToList(),
             duplicates);
 
         progress?.Report("Rating the guide");

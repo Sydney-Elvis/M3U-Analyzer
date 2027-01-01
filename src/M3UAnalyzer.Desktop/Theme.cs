@@ -28,12 +28,23 @@ internal static class Theme
         title.Setters.Add(new Setter { Property = Label.FontSizeProperty, Value = 16d });
         title.Setters.Add(new Setter { Property = Label.FontAttributesProperty, Value = FontAttributes.Bold });
 
+        // A button that looks like text, for numbers and steps that can be opened. It stays reachable with the keyboard.
+        var link = new Style(typeof(Button));
+        link.Setters.Add(new Setter { Property = VisualElement.BackgroundColorProperty, Value = Colors.Transparent });
+        link.Setters.Add(new Setter { Property = Button.TextColorProperty, Value = Color.FromArgb("#2F80ED") });
+        link.Setters.Add(new Setter { Property = Button.BorderWidthProperty, Value = 0d });
+        link.Setters.Add(new Setter { Property = Button.PaddingProperty, Value = new Thickness(0) });
+        link.Setters.Add(new Setter { Property = VisualElement.MinimumHeightRequestProperty, Value = 20d });
+        link.Setters.Add(new Setter { Property = View.HorizontalOptionsProperty, Value = LayoutOptions.Start });
+
         return new ResourceDictionary
         {
+            { "Link", link },
             { "Card", card },
             { "HeaderRow", header },
             { "Title", title },
             { "Shade", new ShadeConverter() },
+            { "StarIfUsed", new StarIfUsedConverter() },
         };
     }
 
@@ -43,6 +54,15 @@ internal static class Theme
 
         public object Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
             value is true ? Shaded : Colors.Transparent;
+
+        public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+    }
+
+    /// <summary>A column without a source takes no room.</summary>
+    private sealed class StarIfUsedConverter : IValueConverter
+    {
+        public object Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
+            value is true ? GridLength.Star : new GridLength(0);
 
         public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
     }

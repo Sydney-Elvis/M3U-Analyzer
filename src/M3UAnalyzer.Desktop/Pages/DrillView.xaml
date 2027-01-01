@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
+             x:Class="M3UAnalyzer.Desktop.Pages.DrillView"
+             x:Name="Root"
+             x:DataType="vm:DrillViewModel"
+             IsVisible="{Binding IsOpen}">
+    <Border Style="{StaticResource Card}" Padding="0">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="10,10,10,0">
+                <Button Text="Back" Command="{Binding BackCommand}" />
+                <FlexLayout Grid.Column="1" VerticalOptions="Center" Wrap="Wrap" AlignItems="Center" BindableLayout.ItemsSource="{Binding Path}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DrillStep">
+                            <Button Text="{Binding Title}" Style="{StaticResource Link}" Margin="0,0,8,0" VerticalOptions="Center" CommandParameter="{Binding .}"
+                                    Command="{Binding BindingContext.GoToCommand, Source={x:Reference Root}, x:DataType=ContentView}" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+                <Button Grid.Column="2" Text="Close" Command="{Binding CloseCommand}" />
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="*,220" ColumnSpacing="8" Padding="10">
+                <Label Text="{Binding Sentence}" VerticalOptions="Center" />
+                <Picker Grid.Column="1" ItemsSource="{Binding Views}" SelectedItem="{Binding View}" IsVisible="{Binding HasViews}" />
+            </Grid>
+            <Grid Grid.Row="2" ColumnDefinitions="2*,120,3*,20" ColumnSpacing="12" Style="{StaticResource HeaderRow}">
+                <Label Text="Name" FontAttributes="Bold" />
+                <Label Grid.Column="1" Text="Count or quality" FontAttributes="Bold" />
+                <Label Grid.Column="2" Text="Share, group or reason" FontAttributes="Bold" />
+            </Grid>
+            <CollectionView Grid.Row="3" ItemsSource="{Binding Rows}" SelectionMode="Single" SelectedItem="{Binding Selected}">
+                <CollectionView.EmptyView>
+                    <Label Text="Nothing to show." Padding="8" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DrillRow">
+                        <Grid ColumnDefinitions="2*,120,3*,20" ColumnSpacing="12" Padding="8,0" HeightRequest="34"
+                              BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
+                            <Label Text="{Binding Title}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding Value}" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="{Binding Detail}" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                            <Label Grid.Column="3" Text="{Binding Arrow}" VerticalOptions="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+            <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Padding="10">
+                <Label Text="{Binding Status}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Previous" Command="{Binding PreviousPageCommand}" />
+                <Label Grid.Column="2" Text="{Binding PageText}" VerticalOptions="Center" />
+                <Button Grid.Column="3" Text="Next" Command="{Binding NextPageCommand}" />
+            </Grid>
+        </Grid>
+    </Border>
+</ContentView>

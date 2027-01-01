@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
+             xmlns:pages="clr-namespace:M3UAnalyzer.Desktop.Pages"
              xmlns:sources="clr-namespace:M3UAnalyzer.Domain.Sources;assembly=M3UAnalyzer.Domain"
              x:Class="M3UAnalyzer.Desktop.Pages.OverviewPage"
              x:DataType="vm:OverviewViewModel">
@@ -17,6 +18,9 @@
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
             <Border.Triggers>
                 <DataTrigger TargetType="Border" Binding="{Binding IsEmpty}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+                <DataTrigger TargetType="Border" Binding="{Binding Drill.IsOpen}" Value="True">
                     <Setter Property="IsVisible" Value="False" />
                 </DataTrigger>
             </Border.Triggers>
@@ -75,8 +79,21 @@
                 <DataTrigger TargetType="Border" Binding="{Binding IsEmpty}" Value="True">
                     <Setter Property="IsVisible" Value="False" />
                 </DataTrigger>
+                <DataTrigger TargetType="Border" Binding="{Binding Drill.IsOpen}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
             </Border.Triggers>
-            <Label Text="{Binding SelectedText}" />
+            <VerticalStackLayout Spacing="8">
+                <Label Text="{Binding SelectedText}" />
+                <HorizontalStackLayout Spacing="8">
+                    <Button Text="{Binding Columns[0].OpenText}" IsVisible="{Binding Columns[0].CanOpen}" Command="{Binding OpenCommand}" CommandParameter="{Binding Columns[0]}" />
+                    <Button Text="{Binding Columns[1].OpenText}" IsVisible="{Binding Columns[1].CanOpen}" Command="{Binding OpenCommand}" CommandParameter="{Binding Columns[1]}" />
+                    <Button Text="{Binding Columns[2].OpenText}" IsVisible="{Binding Columns[2].CanOpen}" Command="{Binding OpenCommand}" CommandParameter="{Binding Columns[2]}" />
+                    <Button Text="{Binding Columns[3].OpenText}" IsVisible="{Binding Columns[3].CanOpen}" Command="{Binding OpenCommand}" CommandParameter="{Binding Columns[3]}" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
         </Border>
+
+        <pages:DrillView Grid.Row="1" Grid.RowSpan="2" BindingContext="{Binding Drill}" />
     </Grid>
 </ContentPage>

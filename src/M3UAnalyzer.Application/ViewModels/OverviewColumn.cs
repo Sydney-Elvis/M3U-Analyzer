@@ -41,6 +41,17 @@ public sealed class OverviewColumn : ObservableObject
     /// <summary>When it was imported, or what is happening.</summary>
     public string State => Report?.Overview.Freshness ?? _step;
 
+    /// <summary>True when the chosen row has something behind this column's number.</summary>
+    public bool CanOpen => _owner.CanOpen(this);
+
+    public string OpenText => $"Open in {Name}";
+
+    internal void RefreshOpen()
+    {
+        Raise(nameof(CanOpen));
+        Raise(nameof(OpenText));
+    }
+
     internal CatalogReport? Report { get; private set; }
 
     internal string EmptyText => _source is null ? string.Empty : _failed ? "Not available" : "…";

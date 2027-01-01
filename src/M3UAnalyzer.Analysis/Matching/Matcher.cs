@@ -100,12 +100,15 @@ public static class Matcher
     }
 
     /// <summary>Advertised quality differs when both say and disagree, or only one offers 4K.</summary>
-    private static MatchLevel Level(Work a, Work b)
+    public static bool QualityDiffers(Work a, Work b)
     {
-        var differs = a.Quality != b.Quality
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        return a.Quality != b.Quality
             && ((a.Quality != VideoQuality.Unknown && b.Quality != VideoQuality.Unknown) || a.Quality == VideoQuality.UHD || b.Quality == VideoQuality.UHD);
-        return differs ? MatchLevel.SameOtherQuality : MatchLevel.Same;
     }
+
+    private static MatchLevel Level(Work a, Work b) => QualityDiffers(a, b) ? MatchLevel.SameOtherQuality : MatchLevel.Same;
 
     private static (int Strength, string Reason)? Channels(Work a, Work b)
     {

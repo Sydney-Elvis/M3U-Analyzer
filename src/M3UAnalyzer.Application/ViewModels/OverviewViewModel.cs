@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
+using M3UAnalyzer.Analysis.Counts;
 using M3UAnalyzer.Analysis.Presentation;
 using M3UAnalyzer.Analysis.Quality;
 using M3UAnalyzer.Application.Catalog;
+using M3UAnalyzer.Application.Counts;
 using M3UAnalyzer.Data.Catalog;
 using M3UAnalyzer.Data.Sources;
+using M3UAnalyzer.Domain.Catalog;
 using M3UAnalyzer.Domain.Imports;
 using M3UAnalyzer.Domain.Sources;
 
@@ -18,22 +21,34 @@ public sealed class OverviewViewModel : ObservableObject, IDisposable
 
     private static readonly HashSet<string> AboutLive = new(StringComparer.Ordinal) { "Q006", "Q007", "Q008", "Q011" };
 
+    private static readonly Dictionary<string, ContentType> SectionTypes = new(StringComparer.Ordinal)
+    {
+        ["section-live"] = ContentType.Live,
+        ["section-vod"] = ContentType.Vod,
+        ["section-series"] = ContentType.Series,
+        ["section-unknown"] = ContentType.Unknown,
+    };
+
     private readonly SourceRepository _sources;
     private readonly ReportService _service;
     private readonly GuideQueries _guides;
+    private readonly CountService _counts;
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private readonly Dictionary<string, CatalogReport> _reports = new(StringComparer.Ordinal);
     private Dictionary<string, string> _keys = new(StringComparer.Ordinal);
     private OverviewRow? _selected;
     private bool _isEmpty;
     private string _status = string.Empty;
+    private string? _openedKey;
     private int _run;
 
-    public OverviewViewModel(SourceRepository sources, ReportService service, GuideQueries guides)
+    public OverviewViewModel(SourceRepository sources, ReportService service, GuideQueries guides, CountService counts)
     {
         _sources = sources;
         _service = service;
         _guides = guides;
+        _counts = counts;
+        OpenCommand = new AsyncCommand(column => column is OverviewColumn chosen ? OpenAsync(chosen) : Task.CompletedTask, null, message => Status = message);
         Columns = Enumerable.Range(0, MaxColumns).Select(_ => new OverviewColumn(this)).ToList();
     }
 
@@ -44,6 +59,12 @@ public sealed class OverviewViewModel : ObservableObject, IDisposable
     public IReadOnlyList<OverviewColumn> Columns { get; }
 
     public ObservableCollection<OverviewRow> Rows { get; } = [];
+
+    /// <summary>Explains a number in place of the table.</summary>
+    public DrillViewModel Drill { get; } = new();
+
+    /// <summary>Opens the chosen row's number of the column given.</summary>
+    public AsyncCommand OpenCommand { get; }
 
     /// <summary>True when nothing was imported yet.</summary>
     public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
@@ -71,6 +92,7 @@ public sealed class OverviewViewModel : ObservableObject, IDisposable
             if (Set(ref _selected, value))
             {
                 Raise(nameof(SelectedText));
+                RefreshOpen();
             }
         }
     }
@@ -120,6 +142,11 @@ public sealed class OverviewViewModel : ObservableObject, IDisposable
                 _reports.Remove(old);
             }
 
+            if (_openedKey is { } opened && !_keys.ContainsValue(opened))
+            {
+                await CloseAsync();
+            }
+
             IsEmpty = withCatalog.Count == 0;
             Status = string.Empty;
             await ShowAsync(chosen);
@@ -143,6 +170,54 @@ public sealed class OverviewViewModel : ObservableObject, IDisposable
 
         chosen[index] = source;
         return ShowAsync(chosen.OfType<SourceSummary>().ToList());
+    }
+
+    internal bool CanOpen(OverviewColumn column) => _selected is { IsHeading: false } row && column.Report is { } report && Opener(report, row.Key) is not null;
+
+    private async Task OpenAsync(OverviewColumn column)
+    {
+        if (_selected is not { } row || column is not { Report: { } report, Source: { CurrentSnapshotId: { } snapshotId } source } || Opener(report, row.Key) is not { } open)
+        {
+            return;
+        }
+
+        var (catalog, node) = await Task.Run(async () => (await _counts.GetCatalogAsync(snapshotId, CancellationToken.None), await open(snapshotId)));
+        _openedKey = _keys.GetValueOrDefault(source.Id);
+        await Drill.OpenAsync(source.Name, catalog, node);
+    }
+
+    private Task CloseAsync()
+    {
+        _openedKey = null;
+        return Drill.CloseAsync();
+    }
+
+    /// <summary>How to open a number. Null when it is no count, is unknown, or is zero.</summary>
+    private Func<string, Task<CountNode>>? Opener(CatalogReport report, string key)
+    {
+        if (SectionTypes.TryGetValue(key, out var type))
+        {
+            var card = key == report.Overview.UnknownType.Key ? report.Overview.UnknownType : report.Overview.Sections.First(section => section.Key == key);
+            return card.Value.Kind != MetricKind.Value ? null : async snapshotId => CountTree.Section(await _counts.GetCatalogAsync(snapshotId, CancellationToken.None), type);
+        }
+
+        if (report.Guide.FirstOrDefault(card => card.Key == key) is { } guide)
+        {
+            return guide.ItemIds.Count == 0 ? null : async snapshotId =>
+                CountTree.Leaf(guide.Title, guide.Definition, (await _counts.GetCatalogAsync(snapshotId, CancellationToken.None)).PositionsOf(guide.ItemIds), false);
+        }
+
+        return report.Findings.FirstOrDefault(finding => finding.RuleId == key) is { Count: > 0 } found && Known(found, report.Imported)
+            ? snapshotId => _counts.OpenAsync(snapshotId, found, CancellationToken.None)
+            : null;
+    }
+
+    private void RefreshOpen()
+    {
+        foreach (var column in Columns)
+        {
+            column.RefreshOpen();
+        }
     }
 
     private async Task ShowAsync(List<SourceSummary> chosen)
@@ -248,12 +323,13 @@ public sealed class OverviewViewModel : ObservableObject, IDisposable
         }
 
         Raise(nameof(SelectedText));
+        RefreshOpen();
     }
 
     private static IEnumerable<OverviewRow> Layout(CatalogReport report)
     {
         yield return OverviewRow.Heading("Contents");
-        foreach (var row in report.Overview.Sections.Select(static (card, i) => new OverviewRow(card.Key, card.Title, card.Definition, false, i % 2 == 1)))
+        foreach (var row in report.Overview.Sections.Append(report.Overview.UnknownType).Select(static (card, i) => new OverviewRow(card.Key, card.Title, card.Definition, false, i % 2 == 1)))
         {
             yield return row;
         }
@@ -279,7 +355,7 @@ public sealed class OverviewViewModel : ObservableObject, IDisposable
 
     private static Dictionary<string, CellValue> Values(CatalogReport report)
     {
-        var values = report.Overview.Sections.Concat(report.Overview.Account).Concat(report.Guide)
+        var values = report.Overview.Sections.Append(report.Overview.UnknownType).Concat(report.Overview.Account).Concat(report.Guide)
             .ToDictionary(static card => card.Key, static card => new CellValue(card.Value.Text, card.Value.Detail), StringComparer.Ordinal);
         foreach (var finding in report.Findings)
         {

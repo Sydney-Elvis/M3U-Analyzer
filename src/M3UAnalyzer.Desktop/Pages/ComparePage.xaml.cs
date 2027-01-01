@@ -21,9 +21,11 @@ public partial class ComparePage : ContentPage
     private async void OnForgetAll(object? sender, EventArgs e)
     {
         if (_model.ClearAnswersCommand.CanExecute(null)
-            && await DisplayAlertAsync("Forget all answers", "Forget every Same and Not the same you gave for these two sources?", "Forget", "Keep"))
+            && await DisplayAlertAsync("Forget all answers", $"This deletes {Answers(_model.AnswerCount)} about any two of the sources on this page.", "Forget", "Keep"))
         {
             await _model.ClearAnswersCommand.ExecuteAsync(null);
         }
     }
+
+    private static string Answers(int count) => count == 1 ? "1 answer" : $"{count:N0} answers";
 }

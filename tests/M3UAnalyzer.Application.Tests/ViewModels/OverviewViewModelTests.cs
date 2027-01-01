@@ -168,4 +168,109 @@ public sealed class OverviewViewModelTests
 
         Assert.AreNotEqual("Unknown", Texts(model, "Q004")[0], "movies and series were imported");
     }
+
+    private static async Task OpenAsync(OverviewViewModel model, string key, int column = 0)
+    {
+        model.Selected = model.Rows.Single(row => row.Key == key);
+        Assert.IsTrue(model.Columns[column].CanOpen, key);
+        await model.OpenCommand.ExecuteAsync(model.Columns[column]);
+        Assert.AreEqual(string.Empty, model.Status);
+        Assert.IsTrue(model.Drill.IsOpen, key);
+    }
+
+    /// <summary>The number in front of a percentage, as a whole number.</summary>
+    private static int Number(string text) => int.Parse(text.Split(' ')[0], System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.InvariantCulture);
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task EveryCount_OpensToExactlyThatMany(bool panel)
+    {
+        await using var app = await TestApp.StartAsync();
+        await app.ImportAsync(panel
+            ? SourceConnection.ForXtream("Source", "http://example.invalid:8080", "alice", "s3cret")
+            : SourceConnection.ForPlaylistUrl("Source", "http://example.invalid/list.m3u").WithGuide("http://example.invalid/xmltv", null));
+        var model = await OpenAsync(app);
+        var opened = 0;
+
+        foreach (var row in model.Rows.Where(static row => !row.IsHeading && !row.Key.StartsWith("account", StringComparison.Ordinal) && row.Key != "guide-reach").ToList())
+        {
+            var text = row.Cells[0].Text;
+            model.Selected = row;
+            var counted = char.IsDigit(text[0]) && Number(text) > 0;
+            Assert.AreEqual(counted, model.Columns[0].CanOpen, $"{row.Key}: {text}");
+            if (!counted)
+            {
+                continue;
+            }
+
+            await OpenAsync(model, row.Key);
+            opened++;
+            StringAssert.EndsWith(model.Drill.Path[0].Title, $": {Number(text):N0}", row.Key);
+            var bySet = row.Key is "Q001" or "Q002" or "Q003" or "Q009" or "Q010" or "Q011";
+            Assert.AreEqual(Number(text), bySet ? model.Drill.Rows.Count : model.Drill.Rows.Sum(static line => line.Value.Length > 0 && char.IsDigit(line.Value[0]) ? Number(line.Value) : 1), row.Key);
+        }
+
+        Assert.IsTrue(opened >= 5, $"only {opened} numbers were opened");
+        Assert.IsFalse(model.Columns[1].CanOpen, "an unused column has nothing to open");
+    }
+
+    [TestMethod]
+    public async Task ANumber_CanBeFollowedDownToTheEntry_AndBack()
+    {
+        await using var app = await TestApp.StartAsync();
+        var file = Path.Combine(app.Paths.DataDirectory, "Alpha.m3u");
+        await File.WriteAllTextAsync(file, """
+            #EXTM3U
+            #EXTINF:-1 group-title="News",US | Orbit News HD
+            http://example.invalid/live/u/p/1.ts
+            #EXTINF:-1 group-title="Ultra",US | Orbit News 4K
+            http://example.invalid/live/u/p/2.ts
+            #EXTINF:-1 group-title="News",US | Summit TV
+            http://example.invalid/live/u/p/3.ts
+            """);
+        await app.ImportAsync(SourceConnection.ForPlaylistFile("Alpha", file));
+        var model = await OpenAsync(app);
+        await OpenAsync(model, "section-live");
+        var drill = model.Drill;
+
+        async Task Down(string title) => await drill.OpenAsync(drill.Rows.Single(row => row.Title == title));
+        await Down("Channel entries");
+        await Down("Different channels");
+        Assert.AreEqual("Alpha › Live entries: 3 › Channel entries: 3 › Different channels: 2", string.Join(' ', drill.Path.Select(static step => step.Title)));
+
+        drill.View = "By country";
+        while (drill.Rows.Any(static row => row.Title != "US"))
+        {
+            await Task.Delay(5);
+        }
+
+        await Down("US");
+        await Down("US | Orbit News HD");
+        CollectionAssert.AreEqual(
+            new[] { "US | Orbit News HD HD News  ·  Counted as the title: it comes first.", "US | Orbit News 4K UHD Ultra  ·  Extra copy: says the same as \"US | Orbit News HD\"." },
+            drill.Rows.Select(static row => $"{row.Title} {row.Value} {row.Detail}").ToArray());
+
+        await drill.GoToCommand.ExecuteAsync(drill.Path[1]);
+        Assert.AreEqual(2, drill.Path.Count);
+        await drill.BackCommand.ExecuteAsync(null);
+        await drill.BackCommand.ExecuteAsync(null);
+        Assert.IsTrue(drill.IsClosed);
+    }
+
+    [TestMethod]
+    public async Task AnOpenedNumber_IsClosedWhenTheCatalogChanges()
+    {
+        await using var app = await TestApp.StartAsync();
+        await ImportAsync(app, "Alpha", 3);
+        var model = await OpenAsync(app);
+        await OpenAsync(model, "section-live");
+
+        await model.RefreshAsync();
+        Assert.IsTrue(model.Drill.IsOpen, "nothing changed");
+
+        await ImportAsync(app, "Alpha", 4);
+        await model.RefreshAsync();
+        Assert.IsFalse(model.Drill.IsOpen);
+    }
 }
