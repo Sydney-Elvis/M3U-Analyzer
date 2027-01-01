@@ -15,9 +15,9 @@ public sealed class App : Microsoft.Maui.Controls.Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var tabs = new TabBar();
+        tabs.Items.Add(Tab<OverviewPage>("Overview"));
         tabs.Items.Add(Tab<SourcesPage>("Sources"));
         tabs.Items.Add(Tab<BrowsePage>("Browse"));
-        tabs.Items.Add(Tab<OverviewPage>("Overview"));
         tabs.Items.Add(Tab<ComparePage>("Compare"));
         var shell = new Shell { FlyoutBehavior = FlyoutBehavior.Disabled };
         shell.Items.Add(tabs);
@@ -26,5 +26,5 @@ public sealed class App : Microsoft.Maui.Controls.Application
 
     private ShellContent Tab<TPage>(string title)
         where TPage : Page =>
-        new() { Title = title, ContentTemplate = new DataTemplate(() => _services.GetRequiredService<TPage>()) };
+        new() { Title = title, Route = title, ContentTemplate = new DataTemplate(() => _services.GetRequiredService<TPage>()) };
 }

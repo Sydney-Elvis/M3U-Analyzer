@@ -12,7 +12,7 @@ public sealed record EnvConnections(IReadOnlyList<SourceConnection> Connections,
 public static class EnvConnectionReader
 {
     private static readonly HashSet<string> Settings =
-        new(["name", "type", "url", "file", "username", "password", "local", "vod", "series", "enabled"], StringComparer.OrdinalIgnoreCase);
+        new(["name", "type", "url", "file", "username", "password", "epg_url", "epg_file", "local", "vod", "series", "enabled"], StringComparer.OrdinalIgnoreCase);
 
     public static EnvConnections Load(string directory)
     {
@@ -110,7 +110,7 @@ public static class EnvConnectionReader
     {
         var name = values.GetValueOrDefault("name");
         var local = GetFlag(values, "local", false);
-        return values.GetValueOrDefault("type")?.ToLowerInvariant() switch
+        var connection = values.GetValueOrDefault("type")?.ToLowerInvariant() switch
         {
             "xtream" => SourceConnection.ForXtream(
                 name,
@@ -124,6 +124,7 @@ public static class EnvConnectionReader
             "file" => SourceConnection.ForPlaylistFile(name, values.GetValueOrDefault("file")),
             _ => throw new SourceValidationException("type must be xtream, m3u or file."),
         };
+        return connection.WithGuide(values.GetValueOrDefault("epg_url"), values.GetValueOrDefault("epg_file"));
     }
 
     private static bool GetFlag(Dictionary<string, string> values, string key, bool defaultValue) =>

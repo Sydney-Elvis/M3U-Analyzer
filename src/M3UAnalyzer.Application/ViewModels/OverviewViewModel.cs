@@ -1,0 +1,307 @@
+using System.Collections.ObjectModel;
+using M3UAnalyzer.Analysis.Presentation;
+using M3UAnalyzer.Analysis.Quality;
+using M3UAnalyzer.Application.Catalog;
+using M3UAnalyzer.Data.Catalog;
+using M3UAnalyzer.Data.Sources;
+using M3UAnalyzer.Domain.Imports;
+using M3UAnalyzer.Domain.Sources;
+
+namespace M3UAnalyzer.Application.ViewModels;
+
+/// <summary>Every source's own numbers, up to four sources side by side. It marks no winner: more is not better.</summary>
+public sealed class OverviewViewModel : ObservableObject, IDisposable
+{
+    public const int MaxColumns = 4;
+
+    private const string Hint = "Choose a row to see what it means.";
+
+    private static readonly HashSet<string> AboutLive = new(StringComparer.Ordinal) { "Q006", "Q007", "Q008", "Q011" };
+
+    private readonly SourceRepository _sources;
+    private readonly ReportService _service;
+    private readonly GuideQueries _guides;
+    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+    private readonly Dictionary<string, CatalogReport> _reports = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _keys = new(StringComparer.Ordinal);
+    private OverviewRow? _selected;
+    private bool _isEmpty;
+    private string _status = string.Empty;
+    private int _run;
+
+    public OverviewViewModel(SourceRepository sources, ReportService service, GuideQueries guides)
+    {
+        _sources = sources;
+        _service = service;
+        _guides = guides;
+        Columns = Enumerable.Range(0, MaxColumns).Select(_ => new OverviewColumn(this)).ToList();
+    }
+
+    /// <summary>Every source that has a catalog.</summary>
+    public ObservableCollection<SourceSummary> Sources { get; } = [];
+
+    /// <summary>Always four. Those without a source are not used.</summary>
+    public IReadOnlyList<OverviewColumn> Columns { get; }
+
+    public ObservableCollection<OverviewRow> Rows { get; } = [];
+
+    /// <summary>True when nothing was imported yet.</summary>
+    public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
+
+    /// <summary>Only set when something went wrong.</summary>
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (Set(ref _status, value))
+            {
+                Raise(nameof(HasStatus));
+            }
+        }
+    }
+
+    public bool HasStatus => _status.Length > 0;
+
+    public OverviewRow? Selected
+    {
+        get => _selected;
+        set
+        {
+            if (Set(ref _selected, value))
+            {
+                Raise(nameof(SelectedText));
+            }
+        }
+    }
+
+    /// <summary>What hovering shows, for whoever cannot or does not want to hover.</summary>
+    public string SelectedText
+    {
+        get
+        {
+            if (_selected is not { IsHeading: false } row)
+            {
+                return Hint;
+            }
+
+            var details = Columns.Zip(row.Cells)
+                .Where(static pair => pair.First.Source is not null && pair.Second.Detail is not null)
+                .Select(static pair => $"\n{pair.First.Source?.Name}: {pair.Second.Detail?.Replace("\n", "  ·  ", StringComparison.Ordinal)}");
+            return $"{row.Title}: {row.Description}{string.Concat(details)}";
+        }
+    }
+
+    /// <summary>Reloads the source list, then fills the columns that are new, changed or failed.</summary>
+    public async Task RefreshAsync()
+    {
+        try
+        {
+            var (all, guides) = await Task.Run(async () => (await _sources.ListAsync(CancellationToken.None), await _guides.GetOverviewsAsync(CancellationToken.None)));
+            var withCatalog = all.Where(static source => source.CurrentSnapshotId is not null).ToList();
+            if (!Sources.SequenceEqual(withCatalog))
+            {
+                Sources.Clear();
+                foreach (var source in withCatalog)
+                {
+                    Sources.Add(source);
+                }
+            }
+
+            var kept = Columns.Select(column => withCatalog.FirstOrDefault(source => source.Id == column.Source?.Id)).OfType<SourceSummary>().ToList();
+            var chosen = kept.Concat(withCatalog.Where(source => kept.All(k => k.Id != source.Id))).Take(MaxColumns).ToList();
+            // The guide can be fetched again without a new catalog, so the catalog alone does not say whether a report is still right.
+            _keys = withCatalog.ToDictionary(
+                static source => source.Id,
+                source => $"{source.CurrentSnapshotId}|{guides.GetValueOrDefault(source.Id)?.Status}|{guides.GetValueOrDefault(source.Id)?.ReadUtc?.Ticks}",
+                StringComparer.Ordinal);
+            foreach (var old in _reports.Keys.Except(_keys.Values).ToList())
+            {
+                _reports.Remove(old);
+            }
+
+            IsEmpty = withCatalog.Count == 0;
+            Status = string.Empty;
+            await ShowAsync(chosen);
+        }
+        catch (Exception exception)
+        {
+            Status = $"Unexpected error ({exception.GetType().Name}).";
+        }
+    }
+
+    /// <summary>Puts a source in a column. If another column shows it already, the two change places.</summary>
+    public Task ChooseAsync(OverviewColumn column, SourceSummary source)
+    {
+        var chosen = Columns.Select(static c => c.Source).ToList();
+        var index = Columns.ToList().IndexOf(column);
+        var other = chosen.FindIndex(shown => shown?.Id == source.Id);
+        if (other >= 0)
+        {
+            chosen[other] = chosen[index];
+        }
+
+        chosen[index] = source;
+        return ShowAsync(chosen.OfType<SourceSummary>().ToList());
+    }
+
+    private async Task ShowAsync(List<SourceSummary> chosen)
+    {
+        var run = ++_run;
+        for (var i = 0; i < MaxColumns; i++)
+        {
+            var source = i < chosen.Count ? chosen[i] : null;
+            Columns[i].Show(source, source is null ? null : _reports.GetValueOrDefault(_keys[source.Id]), Sources.Count > MaxColumns);
+        }
+
+        Fill();
+
+        // One after another: each may have to index a large catalog first.
+        foreach (var column in Columns)
+        {
+            await LoadAsync(column, run);
+            if (run != _run)
+            {
+                return;
+            }
+        }
+    }
+
+    private async Task LoadAsync(OverviewColumn column, int run)
+    {
+        if (column.Report is not null || column.Source is not { CurrentSnapshotId: { } snapshotId } source)
+        {
+            return;
+        }
+
+        var key = _keys[source.Id];
+
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            if (run != _run)
+            {
+                return;
+            }
+
+            if (!_reports.TryGetValue(key, out var report))
+            {
+                var progress = new Progress<string>(step =>
+                {
+                    if (run == _run)
+                    {
+                        column.Step = step + "…";
+                    }
+                });
+                report = await Task.Run(() => _service.BuildAsync(snapshotId, progress, CancellationToken.None));
+                if (report is not null)
+                {
+                    _reports[key] = report;
+                }
+            }
+
+            if (run == _run)
+            {
+                column.Finish(report, "Not found. Import it again.");
+                Fill();
+            }
+        }
+        catch (Exception exception)
+        {
+            // One source that fails must not hide the others. Only the type: the text can hold addresses.
+            if (run == _run)
+            {
+                column.Finish(null, $"Unexpected error ({exception.GetType().Name}).");
+                Fill();
+            }
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
+    /// <summary>Writes every cell again. Rows stay the same objects, so scrolling and the chosen row are kept.</summary>
+    private void Fill()
+    {
+        if (Columns.All(static column => column.Source is null))
+        {
+            Selected = null;
+            Rows.Clear();
+        }
+        else if (Rows.Count == 0 && Columns.Select(static column => column.Report).FirstOrDefault(static report => report is not null) is { } first)
+        {
+            foreach (var row in Layout(first))
+            {
+                Rows.Add(row);
+            }
+        }
+
+        for (var i = 0; i < MaxColumns; i++)
+        {
+            var values = Columns[i].Report is { } report ? Values(report) : null;
+            foreach (var row in Rows.Where(static row => !row.IsHeading))
+            {
+                var value = values?.GetValueOrDefault(row.Key) ?? new CellValue(Columns[i].EmptyText, null);
+                row.Cells[i].Set(value.Text, value.Detail);
+            }
+        }
+
+        Raise(nameof(SelectedText));
+    }
+
+    private static IEnumerable<OverviewRow> Layout(CatalogReport report)
+    {
+        yield return OverviewRow.Heading("Contents");
+        foreach (var row in report.Overview.Sections.Select(static (card, i) => new OverviewRow(card.Key, card.Title, card.Definition, false, i % 2 == 1)))
+        {
+            yield return row;
+        }
+
+        yield return OverviewRow.Heading("Account");
+        foreach (var row in report.Overview.Account.Select(static (card, i) => new OverviewRow(card.Key, card.Title, card.Definition, false, i % 2 == 1)))
+        {
+            yield return row;
+        }
+
+        yield return OverviewRow.Heading("Guide");
+        foreach (var row in report.Guide.Select(static (card, i) => new OverviewRow(card.Key, card.Title, card.Definition, false, i % 2 == 1)))
+        {
+            yield return row;
+        }
+
+        yield return OverviewRow.Heading("Quality");
+        foreach (var row in report.Findings.Select(static (finding, i) => new OverviewRow(finding.RuleId, finding.Title, finding.Definition, false, i % 2 == 1)))
+        {
+            yield return row;
+        }
+    }
+
+    private static Dictionary<string, CellValue> Values(CatalogReport report)
+    {
+        var values = report.Overview.Sections.Concat(report.Overview.Account).Concat(report.Guide)
+            .ToDictionary(static card => card.Key, static card => new CellValue(card.Value.Text, card.Value.Detail), StringComparer.Ordinal);
+        foreach (var finding in report.Findings)
+        {
+            values[finding.RuleId] = Known(finding, report.Imported)
+                ? new CellValue(Text(finding), finding.Samples.Count == 0 ? null : string.Join("\n", finding.Samples))
+                : new CellValue("Unknown", "Not imported from this source.");
+        }
+
+        return values;
+    }
+
+    /// <summary>A count about live entries says nothing when live was not imported, and no count does when nothing was.</summary>
+    private static bool Known(QualityFinding finding, IReadOnlySet<CatalogSection> imported) =>
+        AboutLive.Contains(finding.RuleId)
+            ? imported.Contains(CatalogSection.Live)
+            : imported.Contains(CatalogSection.Live) || imported.Contains(CatalogSection.Vod) || imported.Contains(CatalogSection.Series);
+
+    private static string Text(QualityFinding finding) => finding.Denominator is { } total
+        ? $"{DisplayFormatter.Count(finding.Count)} ({DisplayFormatter.Percent(finding.Count, total)})"
+        : DisplayFormatter.Count(finding.Count);
+
+    public void Dispose() => _oneAtATime.Dispose();
+
+    private sealed record CellValue(string Text, string? Detail);
+}

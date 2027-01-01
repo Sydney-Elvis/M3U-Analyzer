@@ -255,7 +255,8 @@ public sealed class CompareViewModel : ObservableObject
             IsBusy = false;
             Show(comparison);
             Status = $"Left out: {comparison.A.Works.Events:N0} event slots and {comparison.A.Works.Headings:N0} headings in {a.Name}, "
-                + $"{comparison.B.Works.Events:N0} and {comparison.B.Works.Headings:N0} in {b.Name}. Copies of one title are counted once.";
+                + $"{comparison.B.Works.Events:N0} and {comparison.B.Works.Headings:N0} in {b.Name}. Copies of one title are counted once."
+                + NotCompared(comparison);
         }
         finally
         {
@@ -337,10 +338,32 @@ public sealed class CompareViewModel : ObservableObject
     {
         foreach (var (kind, label) in new[] { (WorkKind.Channel, "Channels"), (WorkKind.LocalChannel, "Local channels"), (WorkKind.Movie, "Movies"), (WorkKind.Series, "Series") })
         {
+            if (!comparison.Knows(kind))
+            {
+                Summary.Add(new SummaryRow(label, "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", Summary.Count % 2 == 1));
+                continue;
+            }
+
             var counts = comparison.Matches.Where(match => match.Kind == kind).GroupBy(static match => match.Level).ToDictionary(static g => g.Key, static g => g.Count());
             string Count(MatchLevel level) => counts.GetValueOrDefault(level).ToString("N0", CultureInfo.CurrentCulture);
             Summary.Add(new SummaryRow(label, Count(MatchLevel.Same), Count(MatchLevel.SameOtherQuality), Count(MatchLevel.Unsure), Count(MatchLevel.OnlyA), Count(MatchLevel.OnlyB), Summary.Count % 2 == 1));
         }
+    }
+
+    /// <summary>Says which sections were left out, and which source lacks them.</summary>
+    private static string NotCompared(Comparison comparison)
+    {
+        var text = string.Empty;
+        foreach (var (kind, label) in new[] { (WorkKind.Channel, "Channels"), (WorkKind.Movie, "Movies"), (WorkKind.Series, "Series") })
+        {
+            var missing = new[] { comparison.A, comparison.B }.Where(side => !side.Knows(kind)).Select(static side => side.Source.Name).ToList();
+            if (missing.Count > 0)
+            {
+                text += $" {label} not compared: not imported from {string.Join(" or ", missing)}.";
+            }
+        }
+
+        return text;
     }
 
     private void BuildFacts(Comparison comparison)
@@ -348,18 +371,14 @@ public sealed class CompareViewModel : ObservableObject
         void Fact(string label, string a, string b) => Facts.Add(new FactRow(label, a, b, Facts.Count % 2 == 1));
         var a = comparison.A;
         var b = comparison.B;
-        Fact("Account status", a.Account.Status ?? "Unknown", b.Account.Status ?? "Unknown");
-        Fact("Allowed connections", a.Account.MaxConnections?.ToString("N0", CultureInfo.CurrentCulture) ?? "Unknown", b.Account.MaxConnections?.ToString("N0", CultureInfo.CurrentCulture) ?? "Unknown");
-        Fact("Expires", Date(a.Account.ExpiresUtc), Date(b.Account.ExpiresUtc));
         Fact("Channels advertised 4K / Full HD / HD / SD", Channels(a), Channels(b));
         Fact("Movies advertised as 4K", Movies(a), Movies(b));
 
-        static string Date(DateTime? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "Unknown";
-        static string Channels(ComparisonSide side) => string.Join(" / ", new[] { VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD, VideoQuality.SD }
+        static string Channels(ComparisonSide side) => !side.Knows(WorkKind.Channel) ? "Unknown" : string.Join(" / ", new[] { VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD, VideoQuality.SD }
             .Select(quality => side.Works.Works
                 .Count(work => work.Kind is WorkKind.Channel or WorkKind.LocalChannel && work.Quality == quality)
                 .ToString("N0", CultureInfo.CurrentCulture)));
-        static string Movies(ComparisonSide side) => side.Works.Works
+        static string Movies(ComparisonSide side) => !side.Knows(WorkKind.Movie) ? "Unknown" : side.Works.Works
             .Count(static work => work.Kind == WorkKind.Movie && work.Quality == VideoQuality.UHD).ToString("N0", CultureInfo.CurrentCulture);
     }
 

@@ -54,7 +54,7 @@ public sealed class CompareViewModelTests
         Assert.AreEqual(("1", "1"), (channels.Same, channels.Unsure));
         Assert.AreEqual("1", model.Summary.Single(static r => r.Label == "Movies").OtherQuality);
         Assert.AreEqual(3, model.Matches.Count);
-        Assert.AreEqual("Unknown", model.Facts[0].A);
+        Assert.AreEqual(("0 / 0 / 1 / 0", "1"), (model.Facts[0].A, model.Facts[1].B));
     }
 
     [TestMethod]

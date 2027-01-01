@@ -1,6 +1,7 @@
 using M3UAnalyzer.Application.Catalog;
 using M3UAnalyzer.Application.Comparing;
 using M3UAnalyzer.Application.Connections;
+using M3UAnalyzer.Application.Guides;
 using M3UAnalyzer.Application.Imports;
 using M3UAnalyzer.Application.ViewModels;
 using M3UAnalyzer.Data;
@@ -34,6 +35,10 @@ public static class AnalyzerServices
         services.AddSingleton<M3uImporter>();
         services.AddSingleton<XtreamImporter>();
         services.AddSingleton<ImportService>();
+        services.AddSingleton<GuideReader>();
+        services.AddSingleton<GuideImporter>();
+        services.AddSingleton(_ => new GuideWriter(AnalyzerDatabase.CreateConnectionString(paths.DatabaseFile)));
+        services.AddSingleton(_ => new GuideQueries(AnalyzerDatabase.CreateConnectionString(paths.DatabaseFile)));
         services.AddSingleton<CatalogIndexer>();
         services.AddSingleton(_ => new CatalogQueries(AnalyzerDatabase.CreateConnectionString(paths.DatabaseFile)));
         services.AddSingleton<SnapshotReportQueries>();
@@ -43,7 +48,7 @@ public static class AnalyzerServices
         services.AddSingleton<ReportService>();
         services.AddSingleton<SourcesViewModel>();
         services.AddSingleton<BrowseViewModel>();
-        services.AddSingleton<ReportViewModel>();
+        services.AddSingleton<OverviewViewModel>();
         return services;
     }
 

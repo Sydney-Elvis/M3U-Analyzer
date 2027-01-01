@@ -36,6 +36,12 @@ public sealed class SourceConnection
     /// <summary>True when the user said this source is on their own network.</summary>
     public bool AllowPrivateNetwork { get; private init; }
 
+    /// <summary>SECRET. Guide URL or guide file path given by the user, or null. An Xtream source without one uses the provider's guide.</summary>
+    public string? GuideLocation { get; private set; }
+
+    /// <summary>True when <see cref="GuideLocation"/> is a file path.</summary>
+    public bool GuideIsFile { get; private set; }
+
     public static SourceConnection ForPlaylistUrl(string? name, string? url, bool allowPrivateNetwork = false)
     {
         var validName = RequireName(name);
@@ -84,6 +90,36 @@ public sealed class SourceConnection
             IncludeSeries = includeSeries,
             AllowPrivateNetwork = allowPrivateNetwork,
         };
+    }
+
+    /// <summary>A copy that uses this guide. Give a URL, a file, or neither (which changes nothing).</summary>
+    public SourceConnection WithGuide(string? url, string? file)
+    {
+        var hasUrl = !string.IsNullOrWhiteSpace(url);
+        var hasFile = !string.IsNullOrWhiteSpace(file);
+        if (hasUrl && hasFile)
+        {
+            throw new SourceValidationException("Give a guide URL or a guide file, not both.");
+        }
+
+        if (!hasUrl && !hasFile)
+        {
+            return this;
+        }
+
+        if (hasUrl)
+        {
+            RequireHttpUrl(url, "Guide URL");
+        }
+        else if (!Path.IsPathFullyQualified(file!.Trim()) || Path.GetFileName(file.Trim()).Length == 0)
+        {
+            throw new SourceValidationException("Guide file must be a full path to a file.");
+        }
+
+        var copy = (SourceConnection)MemberwiseClone();
+        copy.GuideLocation = (hasUrl ? url : file)!.Trim();
+        copy.GuideIsFile = hasFile;
+        return copy;
     }
 
     public override string ToString() => $"SourceConnection {{ Kind = {Kind}, DisplayLocation = {DisplayLocation} }}";

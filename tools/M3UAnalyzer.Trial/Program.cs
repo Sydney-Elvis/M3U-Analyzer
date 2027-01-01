@@ -1,16 +1,21 @@
-// Developer tool, not shipped: imports every source in the .env file and prints counts. Never prints logins, addresses or titles.
+// Developer tool, not shipped: imports every source in the .env file and prints counts. Never prints logins or addresses.
+// With --guide it measures each source's guide instead, against the catalog imported before, and prints the most
+// repeated programme titles. It prints no other titles.
 using System.Diagnostics;
 using M3UAnalyzer.Application;
 using M3UAnalyzer.Application.Connections;
 using M3UAnalyzer.Application.Imports;
+using M3UAnalyzer.Trial;
 using M3UAnalyzer.Data;
 using M3UAnalyzer.Data.Sources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-var paths = args.Length == 1 ? new AppPaths(args[0]) : AppPaths.ForCurrentUser();
+var measureGuides = args.Contains("--guide");
+var folder = args.FirstOrDefault(static argument => argument != "--guide");
+var paths = folder is not null ? new AppPaths(folder) : AppPaths.ForCurrentUser();
 #if DEBUG
-if (args.Length == 0)
+if (folder is null)
 {
     paths = paths.PreferProjectEnvFile(AppContext.BaseDirectory);
 }
@@ -30,6 +35,11 @@ if (env.Connections.Count == 0)
 {
     Console.WriteLine("No sources found in the .env file.");
     return 1;
+}
+
+if (measureGuides)
+{
+    return await GuideTrial.RunAsync(services, env.Connections);
 }
 
 var failed = 0;

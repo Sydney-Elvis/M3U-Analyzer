@@ -16,7 +16,7 @@ public sealed class SchemaTests
         var tables = await database.ColumnAsync("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
 
         CollectionAssert.AreEqual(
-            new[] { "CatalogGroups", "Episodes", "ImportWarnings", "ItemDerived", "ItemGroups", "ItemSearch", "ItemSearch_config", "ItemSearch_content", "ItemSearch_data", "ItemSearch_docsize", "ItemSearch_idx", "Items", "MatchDecisions", "SeriesEpisodeLoads", "SnapshotSections", "Snapshots", "Sources", "__EFMigrationsHistory", "__EFMigrationsLock" },
+            new[] { "CatalogGroups", "Episodes", "GuideChannels", "GuideLinks", "Guides", "ImportWarnings", "ItemDerived", "ItemGroups", "ItemSearch", "ItemSearch_config", "ItemSearch_content", "ItemSearch_data", "ItemSearch_docsize", "ItemSearch_idx", "Items", "MatchDecisions", "SeriesEpisodeLoads", "SnapshotSections", "Snapshots", "Sources", "__EFMigrationsHistory", "__EFMigrationsLock" },
             tables);
     }
 

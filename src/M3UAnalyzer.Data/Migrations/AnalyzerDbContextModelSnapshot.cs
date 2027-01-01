@@ -91,6 +91,100 @@ namespace M3UAnalyzer.Data.Migrations
                     b.ToTable("Episodes", (string)null);
                 });
 
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.GuideChannelEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeclared")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Programmes")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("SnapshotId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("XmltvChannelId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SnapshotId");
+
+                    b.ToTable("GuideChannels", (string)null);
+                });
+
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.GuideEntity", b =>
+                {
+                    b.Property<string>("SnapshotId")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FingerprintVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ParsedChannels")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ParsedProgrammes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RawChannels")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RawProgrammes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ReadUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Truncated")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UnusableProgrammes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("SnapshotId");
+
+                    b.ToTable("Guides", (string)null);
+                });
+
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.GuideLinkEntity", b =>
+                {
+                    b.Property<long>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Approximate")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("GuideChannelId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Rule")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("GuideChannelId");
+
+                    b.ToTable("GuideLinks", (string)null);
+                });
+
             modelBuilder.Entity("M3UAnalyzer.Data.Entities.ImportWarningEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -472,6 +566,39 @@ namespace M3UAnalyzer.Data.Migrations
                     b.HasOne("M3UAnalyzer.Data.Entities.SnapshotEntity", null)
                         .WithMany()
                         .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.GuideChannelEntity", b =>
+                {
+                    b.HasOne("M3UAnalyzer.Data.Entities.GuideEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.GuideEntity", b =>
+                {
+                    b.HasOne("M3UAnalyzer.Data.Entities.SnapshotEntity", null)
+                        .WithOne()
+                        .HasForeignKey("M3UAnalyzer.Data.Entities.GuideEntity", "SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("M3UAnalyzer.Data.Entities.GuideLinkEntity", b =>
+                {
+                    b.HasOne("M3UAnalyzer.Data.Entities.GuideChannelEntity", null)
+                        .WithMany()
+                        .HasForeignKey("GuideChannelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("M3UAnalyzer.Data.Entities.ItemEntity", null)
+                        .WithOne()
+                        .HasForeignKey("M3UAnalyzer.Data.Entities.GuideLinkEntity", "ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

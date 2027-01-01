@@ -4,27 +4,79 @@
              xmlns:vm="clr-namespace:M3UAnalyzer.Application.ViewModels;assembly=M3UAnalyzer.Application"
              xmlns:sources="clr-namespace:M3UAnalyzer.Domain.Sources;assembly=M3UAnalyzer.Domain"
              x:Class="M3UAnalyzer.Desktop.Pages.OverviewPage"
-             x:DataType="vm:ReportViewModel">
-    <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="8">
-        <HorizontalStackLayout Spacing="12">
-            <Picker Title="Source" WidthRequest="220" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}"
-                    ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
-            <Label Text="{Binding Status}" VerticalOptions="Center" />
-        </HorizontalStackLayout>
+             x:DataType="vm:OverviewViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="8">
+        <VerticalStackLayout Spacing="12">
+            <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding IsEmpty}">
+                <Label Text="Nothing imported yet. Add a provider and import it to see its numbers here." />
+                <Button Text="Go to Sources" Clicked="OnGoToSources" HorizontalOptions="Start" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
-        <CollectionView ItemsSource="{Binding Rows}">
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="vm:ReportRow">
-                    <Grid ColumnDefinitions="260,160,*,*" ColumnSpacing="12" Padding="12,10"
-                          BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
-                        <Label Text="{Binding Title}" FontAttributes="Bold" />
-                        <Label Grid.Column="1" Text="{Binding Value}" FontSize="16" />
-                        <Label Grid.Column="2" Text="{Binding Definition}" Opacity="0.7" />
-                        <Label Grid.Column="3" Text="{Binding Samples}" />
-                    </Grid>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+            <Border.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding IsEmpty}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Border.Triggers>
+            <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="260,*,*,*,*" ColumnSpacing="12" Style="{StaticResource HeaderRow}" Padding="12,8">
+                    <VerticalStackLayout Grid.Column="1" BindingContext="{Binding Columns[0]}" x:DataType="vm:OverviewColumn">
+                        <Label Text="{Binding Name}" IsVisible="{Binding HasFixedName}" Style="{StaticResource Title}" LineBreakMode="TailTruncation" />
+                        <Picker Title="Source" IsVisible="{Binding CanChoose}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Source}"
+                                ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+                        <Label Text="{Binding State}" FontSize="12" Opacity="0.7" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" BindingContext="{Binding Columns[1]}" x:DataType="vm:OverviewColumn">
+                        <Label Text="{Binding Name}" IsVisible="{Binding HasFixedName}" Style="{StaticResource Title}" LineBreakMode="TailTruncation" />
+                        <Picker Title="Source" IsVisible="{Binding CanChoose}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Source}"
+                                ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+                        <Label Text="{Binding State}" FontSize="12" Opacity="0.7" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="3" BindingContext="{Binding Columns[2]}" x:DataType="vm:OverviewColumn">
+                        <Label Text="{Binding Name}" IsVisible="{Binding HasFixedName}" Style="{StaticResource Title}" LineBreakMode="TailTruncation" />
+                        <Picker Title="Source" IsVisible="{Binding CanChoose}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Source}"
+                                ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+                        <Label Text="{Binding State}" FontSize="12" Opacity="0.7" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="4" BindingContext="{Binding Columns[3]}" x:DataType="vm:OverviewColumn">
+                        <Label Text="{Binding Name}" IsVisible="{Binding HasFixedName}" Style="{StaticResource Title}" LineBreakMode="TailTruncation" />
+                        <Picker Title="Source" IsVisible="{Binding CanChoose}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Source}"
+                                ItemDisplayBinding="{Binding Name, x:DataType=sources:SourceSummary}" />
+                        <Label Text="{Binding State}" FontSize="12" Opacity="0.7" />
+                    </VerticalStackLayout>
+                </Grid>
+                <CollectionView Grid.Row="1" ItemsSource="{Binding Rows}" SelectionMode="Single" SelectedItem="{Binding Selected}">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OverviewRow">
+                            <Grid ColumnDefinitions="260,*,*,*,*" ColumnSpacing="12" Padding="12,0" HeightRequest="34"
+                                  BackgroundColor="{Binding Shaded, Converter={StaticResource Shade}}">
+                                <Label Text="{Binding Title}" ToolTipProperties.Text="{Binding Description}" VerticalOptions="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsHeading}" Value="True">
+                                            <Setter Property="FontAttributes" Value="Bold" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label Grid.Column="1" Text="{Binding Cells[0].Text}" ToolTipProperties.Text="{Binding Cells[0].Detail}" VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="{Binding Cells[1].Text}" ToolTipProperties.Text="{Binding Cells[1].Detail}" VerticalOptions="Center" />
+                                <Label Grid.Column="3" Text="{Binding Cells[2].Text}" ToolTipProperties.Text="{Binding Cells[2].Detail}" VerticalOptions="Center" />
+                                <Label Grid.Column="4" Text="{Binding Cells[3].Text}" ToolTipProperties.Text="{Binding Cells[3].Detail}" VerticalOptions="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}">
+            <Border.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding IsEmpty}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Border.Triggers>
+            <Label Text="{Binding SelectedText}" />
         </Border>
     </Grid>
 </ContentPage>

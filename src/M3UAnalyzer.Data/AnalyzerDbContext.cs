@@ -17,6 +17,10 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
     public DbSet<EpisodeEntity> Episodes => Set<EpisodeEntity>();
     public DbSet<SeriesEpisodeLoadEntity> SeriesEpisodeLoads => Set<SeriesEpisodeLoadEntity>();
 
+    public DbSet<GuideEntity> Guides => Set<GuideEntity>();
+    public DbSet<GuideChannelEntity> GuideChannels => Set<GuideChannelEntity>();
+    public DbSet<GuideLinkEntity> GuideLinks => Set<GuideLinkEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<SourceEntity>(e =>
@@ -130,6 +134,37 @@ public sealed class AnalyzerDbContext(DbContextOptions<AnalyzerDbContext> option
             e.HasIndex(x => new { x.SourceAId, x.SourceBId });
             e.HasOne<SourceEntity>().WithMany().HasForeignKey(x => x.SourceAId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<SourceEntity>().WithMany().HasForeignKey(x => x.SourceBId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GuideEntity>(e =>
+        {
+            e.ToTable("Guides");
+            e.HasKey(x => x.SnapshotId);
+            e.Property(x => x.SnapshotId).HasMaxLength(36);
+            e.HasOne<SnapshotEntity>().WithOne().HasForeignKey<GuideEntity>(x => x.SnapshotId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GuideChannelEntity>(e =>
+        {
+            e.ToTable("GuideChannels");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.SnapshotId).HasMaxLength(36);
+            e.Property(x => x.XmltvChannelId).IsRequired();
+            e.Property(x => x.Name).IsRequired();
+            e.Property(x => x.Programmes).IsRequired();
+            e.HasIndex(x => x.SnapshotId);
+            e.HasOne<GuideEntity>().WithMany().HasForeignKey(x => x.SnapshotId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GuideLinkEntity>(e =>
+        {
+            e.ToTable("GuideLinks");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            e.Property(x => x.Rule).HasConversion<string>().HasMaxLength(16);
+            e.HasIndex(x => x.GuideChannelId);
+            e.HasOne<ItemEntity>().WithOne().HasForeignKey<GuideLinkEntity>(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<GuideChannelEntity>().WithMany().HasForeignKey(x => x.GuideChannelId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<EpisodeEntity>(e =>

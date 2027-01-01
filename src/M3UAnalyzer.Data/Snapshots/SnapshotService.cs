@@ -146,6 +146,30 @@ public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> context
         return status;
     }
 
+    /// <summary>Records how fetching the guide went. A failure does not replace the good result of a guide that is still stored.</summary>
+    public async Task SetGuideResultAsync(string snapshotId, SectionStatus status, int channels, string? error, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(snapshotId);
+
+        await using var db = contextFactory.CreateDbContext();
+        if (status != SectionStatus.Ok && await db.Guides.AnyAsync(guide => guide.SnapshotId == snapshotId, cancellationToken))
+        {
+            return;
+        }
+
+        var section = await db.SnapshotSections.SingleOrDefaultAsync(item => item.SnapshotId == snapshotId && item.Section == CatalogSection.Epg, cancellationToken);
+        if (section is null)
+        {
+            section = new SnapshotSectionEntity { SnapshotId = snapshotId, Section = CatalogSection.Epg };
+            db.SnapshotSections.Add(section);
+        }
+
+        section.Status = status;
+        section.ItemCount = channels;
+        section.ErrorSummary = Truncate(TextRedactor.Redact(error));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<int> RecoverInterruptedAsync(CancellationToken cancellationToken)
     {
         await using var db = contextFactory.CreateDbContext();
@@ -223,6 +247,15 @@ public sealed class SnapshotService(IDbContextFactory<AnalyzerDbContext> context
         ArgumentNullException.ThrowIfNull(db);
         ArgumentException.ThrowIfNullOrWhiteSpace(snapshotId);
 
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM GuideLinks WHERE GuideChannelId IN (SELECT Id FROM GuideChannels WHERE SnapshotId = {snapshotId});",
+            cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM GuideChannels WHERE SnapshotId = {snapshotId};",
+            cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM Guides WHERE SnapshotId = {snapshotId};",
+            cancellationToken);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM ItemSearch WHERE rowid IN (SELECT Id FROM Items WHERE SnapshotId = {snapshotId});",
             cancellationToken);

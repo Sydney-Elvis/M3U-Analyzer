@@ -2,7 +2,23 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "App: practice data",
+            "name": "App on Mac (no breakpoints): practice data",
+            "type": "node-terminal",
+            "request": "launch",
+            "preLaunchTask": "build app",
+            "command": "M3UANALYZER_DATA='${workspaceFolder}/data/trial' '${workspaceFolder}/src/M3UAnalyzer.Desktop/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/M3U Analyzer.app/Contents/MacOS/M3UAnalyzer.Desktop'",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "App on Mac (no breakpoints): my providers",
+            "type": "node-terminal",
+            "request": "launch",
+            "preLaunchTask": "build app",
+            "command": "'${workspaceFolder}/src/M3UAnalyzer.Desktop/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/M3U Analyzer.app/Contents/MacOS/M3UAnalyzer.Desktop'",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "App on Windows: practice data",
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build app",
@@ -11,7 +27,7 @@
             "cwd": "${workspaceFolder}"
         },
         {
-            "name": "App: my providers",
+            "name": "App on Windows: my providers",
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build app",
