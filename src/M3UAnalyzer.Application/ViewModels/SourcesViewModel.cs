@@ -170,7 +170,7 @@ public sealed class SourcesViewModel : ObservableObject
 
     private async Task LoadEnvAsync()
     {
-        var env = await Task.Run(() => EnvConnectionReader.Load(_paths.DataDirectory));
+        var env = await Task.Run(() => EnvConnectionReader.Load(_paths.EnvDirectory));
         foreach (var connection in env.Connections)
         {
             await SaveAsync(connection);

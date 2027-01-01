@@ -10,13 +10,20 @@ public sealed class AppPaths
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         DataDirectory = Path.GetFullPath(dataDirectory);
+        EnvDirectory = DataDirectory;
     }
+
+    private AppPaths(string dataDirectory, string envDirectory)
+        : this(dataDirectory) => EnvDirectory = envDirectory;
 
     public string DataDirectory { get; }
 
     public string DatabaseFile => Path.Combine(DataDirectory, "analyzer.db");
 
-    public string EnvFile => Path.Combine(DataDirectory, ".env");
+    /// <summary>The folder the .env file is read from: the data folder, unless a development build found one in the project.</summary>
+    public string EnvDirectory { get; }
+
+    public string EnvFile => Path.Combine(EnvDirectory, ".env");
 
     public string TempDirectory => Path.Combine(DataDirectory, "tmp");
 
@@ -30,6 +37,23 @@ public sealed class AppPaths
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
             : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return new AppPaths(Path.Combine(root, FolderName));
+    }
+
+    /// <summary>
+    /// For development builds: if the program runs from inside this project and the project root has a .env file,
+    /// read that one. It is never copied, so it cannot end up in build output or an installer.
+    /// </summary>
+    public AppPaths PreferProjectEnvFile(string startDirectory)
+    {
+        for (var folder = new DirectoryInfo(startDirectory); folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "M3UAnalyzer.slnx")))
+            {
+                return File.Exists(Path.Combine(folder.FullName, ".env")) ? new AppPaths(DataDirectory, folder.FullName) : this;
+            }
+        }
+
+        return this;
     }
 
     /// <summary>Creates the folders (owner-only on a Mac) and deletes downloads left behind by a crash.</summary>

@@ -1,99 +1,137 @@
-using System.Globalization;
 using M3UAnalyzer.Domain.Sources;
-using M3Undle.Core;
-using M3Undle.Core.Env;
 
 namespace M3UAnalyzer.Application.Connections;
 
-/// <summary>Connections read from a .env file. <see cref="Problems"/> names settings but never shows their values.</summary>
+/// <summary>Connections read from a .env file. <see cref="Problems"/> gives line numbers but never shows values.</summary>
 public sealed record EnvConnections(IReadOnlyList<SourceConnection> Connections, IReadOnlyList<string> Problems);
 
-/// <summary>Reads SOURCE1_… to SOURCE20_… from the .env file in a folder. The file is never written.</summary>
+/// <summary>
+/// Reads the .env file in a folder. Each source is a [source] line followed by setting=value lines.
+/// A # or ; starts a comment only at the start of a line, because passwords may contain both. The file is never written.
+/// </summary>
 public static class EnvConnectionReader
 {
-    public const int MaxSources = 20;
+    private static readonly HashSet<string> Settings =
+        new(["name", "type", "url", "file", "username", "password", "local", "vod", "series", "enabled"], StringComparer.OrdinalIgnoreCase);
 
     public static EnvConnections Load(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
-        IReadOnlyDictionary<string, string> values;
+        var file = Path.Combine(directory, ".env");
+        string[] lines;
         try
         {
-            values = EnvFileLoader.LoadFromDirectory(directory);
+            if (!File.Exists(file))
+            {
+                return new EnvConnections([], []);
+            }
+
+            lines = File.ReadAllLines(file);
         }
-        catch (CoreException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new EnvConnections([], ["The .env file could not be read."]);
         }
 
-        var connections = new List<SourceConnection>();
         var problems = new List<string>();
+        var connections = new List<SourceConnection>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var number = 1; number <= MaxSources; number++)
+        foreach (var (line, values) in Parse(lines, problems))
         {
-            var prefix = $"SOURCE{number.ToString(CultureInfo.InvariantCulture)}_";
-            if (!values.Keys.Any(key => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
-
             try
             {
-                var connection = Read(values, prefix);
+                if (!GetFlag(values, "enabled", true))
+                {
+                    continue;
+                }
+
+                var connection = Read(values);
                 if (names.Add(connection.Name))
                 {
                     connections.Add(connection);
                 }
                 else
                 {
-                    problems.Add($"{prefix}NAME: another source already uses this name.");
+                    problems.Add($"Source at line {line}: another source already uses this name.");
                 }
             }
             catch (SourceValidationException ex)
             {
-                problems.Add($"{prefix}*: {ex.Message}");
+                problems.Add($"Source at line {line}: {ex.Message}");
             }
         }
 
         return new EnvConnections(connections, problems);
     }
 
-    private static SourceConnection Read(IReadOnlyDictionary<string, string> values, string prefix)
+    /// <summary>Splits the file into its [source] blocks, each with the line it starts on.</summary>
+    private static List<(int Line, Dictionary<string, string> Values)> Parse(string[] lines, List<string> problems)
     {
-        var name = Get(values, prefix + "NAME");
-        var local = GetFlag(values, prefix + "LOCAL", false);
-        return Get(values, prefix + "TYPE")?.ToLowerInvariant() switch
+        var blocks = new List<(int Line, Dictionary<string, string> Values)>();
+        Dictionary<string, string>? current = null;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var text = lines[index].Trim();
+            var number = index + 1;
+            if (text.Length == 0 || text[0] is '#' or ';')
+            {
+                continue;
+            }
+
+            if (text.Equals("[source]", StringComparison.OrdinalIgnoreCase))
+            {
+                current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                blocks.Add((number, current));
+                continue;
+            }
+
+            var equals = text.IndexOf('=', StringComparison.Ordinal);
+            var key = equals > 0 ? text[..equals].Trim() : string.Empty;
+            if (current is null)
+            {
+                problems.Add($"Line {number}: start each source with a [source] line.");
+                break;
+            }
+
+            if (!Settings.Contains(key))
+            {
+                problems.Add($"Line {number}: not a setting this app knows.");
+                continue;
+            }
+
+            var value = text[(equals + 1)..].Trim();
+            current[key] = value.Length >= 2 && value[0] == '"' && value[^1] == '"' ? value[1..^1] : value;
+        }
+
+        return blocks;
+    }
+
+    private static SourceConnection Read(Dictionary<string, string> values)
+    {
+        var name = values.GetValueOrDefault("name");
+        var local = GetFlag(values, "local", false);
+        return values.GetValueOrDefault("type")?.ToLowerInvariant() switch
         {
             "xtream" => SourceConnection.ForXtream(
                 name,
-                Get(values, prefix + "URL"),
-                Get(values, prefix + "USERNAME"),
-                Get(values, prefix + "PASSWORD"),
-                GetFlag(values, prefix + "VOD", true),
-                GetFlag(values, prefix + "SERIES", true),
+                values.GetValueOrDefault("url"),
+                values.GetValueOrDefault("username"),
+                values.GetValueOrDefault("password"),
+                GetFlag(values, "vod", true),
+                GetFlag(values, "series", true),
                 local),
-            "m3u" => SourceConnection.ForPlaylistUrl(name, Get(values, prefix + "URL"), local),
-            "file" => SourceConnection.ForPlaylistFile(name, Get(values, prefix + "FILE")),
-            _ => throw new SourceValidationException("TYPE must be xtream, m3u or file."),
+            "m3u" => SourceConnection.ForPlaylistUrl(name, values.GetValueOrDefault("url"), local),
+            "file" => SourceConnection.ForPlaylistFile(name, values.GetValueOrDefault("file")),
+            _ => throw new SourceValidationException("type must be xtream, m3u or file."),
         };
     }
 
-    private static string? Get(IReadOnlyDictionary<string, string> values, string key)
-    {
-        if (!values.TryGetValue(key, out var value))
-        {
-            return null;
-        }
-
-        return value.Length >= 2 && value[0] == '"' && value[^1] == '"' ? value[1..^1] : value;
-    }
-
-    private static bool GetFlag(IReadOnlyDictionary<string, string> values, string key, bool defaultValue) =>
-        Get(values, key)?.ToLowerInvariant() switch
+    private static bool GetFlag(Dictionary<string, string> values, string key, bool defaultValue) =>
+        values.GetValueOrDefault(key)?.ToLowerInvariant() switch
         {
             null or "" => defaultValue,
             "true" or "yes" or "1" => true,
             "false" or "no" or "0" => false,
-            _ => throw new SourceValidationException("LOCAL, VOD and SERIES must be true or false."),
+            _ => throw new SourceValidationException("enabled, local, vod and series must be true or false."),
         };
 }

@@ -14,6 +14,14 @@ public static class MauiProgram
         var folder = Environment.GetEnvironmentVariable(DataFolderVariable);
         var paths = string.IsNullOrWhiteSpace(folder) ? AppPaths.ForCurrentUser() : new AppPaths(folder);
 
+#if DEBUG
+        // Not with another data folder: a practice run must never pick up real logins.
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            paths = paths.PreferProjectEnvFile(AppContext.BaseDirectory);
+        }
+#endif
+
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
 #if WINDOWS

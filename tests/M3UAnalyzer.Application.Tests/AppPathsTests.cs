@@ -13,6 +13,29 @@ public sealed class AppPathsTests
     }
 
     [TestMethod]
+    public void PreferProjectEnvFile_UsesTheRootFile_OnlyWhenThereIsOne()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"m3ua-project-{Guid.NewGuid():N}");
+        var output = Directory.CreateDirectory(Path.Combine(root, "src", "App", "bin")).FullName;
+        try
+        {
+            var paths = new AppPaths(Path.Combine(root, "data"));
+            File.WriteAllText(Path.Combine(root, "M3UAnalyzer.slnx"), string.Empty);
+            Assert.AreEqual(paths.EnvFile, paths.PreferProjectEnvFile(output).EnvFile);
+
+            File.WriteAllText(Path.Combine(root, ".env"), "SOURCE1_NAME=A");
+
+            var found = paths.PreferProjectEnvFile(output);
+            Assert.AreEqual(Path.Combine(root, ".env"), found.EnvFile);
+            Assert.AreEqual(paths.DataDirectory, found.DataDirectory);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void Prepare_CreatesFolders_AndRemovesOldDownloads()
     {
         var root = Path.Combine(Path.GetTempPath(), $"m3ua-paths-{Guid.NewGuid():N}");

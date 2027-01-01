@@ -9,11 +9,18 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 var paths = args.Length == 1 ? new AppPaths(args[0]) : AppPaths.ForCurrentUser();
+#if DEBUG
+if (args.Length == 0)
+{
+    paths = paths.PreferProjectEnvFile(AppContext.BaseDirectory);
+}
+#endif
 await using var services = new ServiceCollection().AddAnalyzer(paths).BuildServiceProvider();
 await services.StartAnalyzerAsync(CancellationToken.None);
 
 Console.WriteLine($"Data folder: {paths.DataDirectory}");
-var env = EnvConnectionReader.Load(paths.DataDirectory);
+Console.WriteLine($".env file: {paths.EnvFile}");
+var env = EnvConnectionReader.Load(paths.EnvDirectory);
 foreach (var problem in env.Problems)
 {
     Console.WriteLine($"Problem: {problem}");
