@@ -23,8 +23,11 @@ internal static class Countries
 
     public static string? Code(string word) => Names.GetValueOrDefault(word.Trim());
 
-    /// <summary>The country a group is for, read from its first word: "USA | Sports", "FRANCE", "CANADA LOCALS".</summary>
-    public static string? FromGroup(string? group)
+    /// <summary>
+    /// How a group's country was read before <see cref="PlaceReader"/>. Do not improve it: name keys and the former
+    /// keys of channels depend on it, and a person's saved answers are found by those.
+    /// </summary>
+    public static string? FormerFromGroup(string? group)
     {
         if (string.IsNullOrWhiteSpace(group))
         {

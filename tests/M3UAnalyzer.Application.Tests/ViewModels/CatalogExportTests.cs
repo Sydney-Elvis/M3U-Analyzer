@@ -79,6 +79,8 @@ public sealed class CatalogExportTests
             entries.Select(static row => row["Counted as"]).ToArray());
         Assert.AreEqual(("##### NEWS #####", "HD", "tvg-country=US"), (entries[1]["Under heading"], entries[1]["Quality"], entries[1]["Other attributes"]));
         Assert.AreEqual(("'=Copper Sky (2019)", "Movie"), (entries[5]["Name"], entries[5]["Type"]));
+        Assert.AreEqual(("Regular", "US", "English"), (entries[1]["Kind of content"], entries[1]["Place"], entries[1]["Language"]));
+        Assert.AreEqual(("Regular", "", ""), (entries[5]["Kind of content"], entries[5]["Place"], entries[5]["Language"]));
     }
 
     [TestMethod]

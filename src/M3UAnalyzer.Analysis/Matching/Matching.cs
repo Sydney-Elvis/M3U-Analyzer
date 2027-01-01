@@ -31,7 +31,17 @@ public sealed record Work(
     int? TimeShiftHours,
     string? CallSign,
     string? Network,
-    string? TmdbId);
+    string? TmdbId)
+{
+    /// <summary>What the provider says about country and language. For movies and series this is not part of the identity.</summary>
+    public PlaceReading Where { get; init; } = PlaceReading.Unknown;
+
+    /// <summary>Keys this channel had before countries were read better, if they differ.</summary>
+    public IReadOnlyList<string> FormerKeys { get; init; } = [];
+
+    /// <summary>Regular if any of its entries is.</summary>
+    public ContentKind Content { get; init; }
+}
 
 public sealed record MatchResult(MatchLevel Level, Work? A, Work? B, string Reason, bool Confirmed = false)
 {
@@ -64,4 +74,5 @@ public enum EntryOutcome
 
 /// <param name="WorkKey">Null when the entry was left out.</param>
 /// <param name="Quality">What this entry itself advertises. The work has the best of its entries.</param>
-public readonly record struct EntryUse(long ItemId, string? WorkKey, EntryOutcome Outcome, VideoQuality Quality);
+/// <param name="Content">What this entry itself is. The work is regular if any of its entries is.</param>
+public readonly record struct EntryUse(long ItemId, string? WorkKey, EntryOutcome Outcome, VideoQuality Quality, ContentKind Content);

@@ -129,7 +129,19 @@ public sealed class ComparisonService(CompareQueries queries, GuideQueries guide
     public async Task<Comparison> DecideAsync(Comparison comparison, int first, string firstKey, int second, string secondKey, bool? confirmed, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(comparison);
-        await queries.SetDecisionAsync(comparison.Sides[first].Source.Id, comparison.Sides[second].Source.Id, firstKey, secondKey, confirmed, cancellationToken);
+        var (a, b) = (comparison.Sides[first], comparison.Sides[second]);
+        var stored = await GetAnswersAsync(a, b, cancellationToken);
+        await queries.SetDecisionAsync(a.Source.Id, b.Source.Id, firstKey, secondKey, confirmed, cancellationToken);
+
+        // The answer before this one may be stored under the keys these channels had then.
+        foreach (var (was, now) in stored)
+        {
+            if (was != now && now.KeyA == firstKey && now.KeyB == secondKey)
+            {
+                await queries.SetDecisionAsync(a.Source.Id, b.Source.Id, was.KeyA, was.KeyB, null, cancellationToken);
+            }
+        }
+
         return await MatchAsync(comparison.Sides, cancellationToken);
     }
 
@@ -139,7 +151,7 @@ public sealed class ComparisonService(CompareQueries queries, GuideQueries guide
         ArgumentNullException.ThrowIfNull(comparison);
         foreach (var (a, b) in Pairs(comparison.Sides))
         {
-            await queries.ClearDecisionsAsync(a, b, cancellationToken);
+            await queries.ClearDecisionsAsync(a.Source.Id, b.Source.Id, cancellationToken);
         }
 
         return await MatchAsync(comparison.Sides, cancellationToken);
@@ -150,7 +162,7 @@ public sealed class ComparisonService(CompareQueries queries, GuideQueries guide
         var decisions = new List<RowDecision>();
         foreach (var (a, b) in Pairs(sides))
         {
-            decisions.AddRange((await queries.GetDecisionsAsync(a, b, cancellationToken)).Select(answer => new RowDecision(a, b, answer.KeyA, answer.KeyB, answer.Confirmed)));
+            decisions.AddRange((await GetAnswersAsync(a, b, cancellationToken)).Select(answer => new RowDecision(a.Source.Id, b.Source.Id, answer.Now.KeyA, answer.Now.KeyB, answer.Now.Confirmed)));
         }
 
         bool Known(Work work) => sides.Count(side => side.Knows(work.Kind)) >= 2;
@@ -167,8 +179,16 @@ public sealed class ComparisonService(CompareQueries queries, GuideQueries guide
             compared?.AtUtc);
     }
 
-    private static IEnumerable<(string A, string B)> Pairs(IReadOnlyList<ComparisonSide> sides) =>
-        sides.SelectMany((side, i) => sides.Skip(i + 1).Select(other => (side.Source.Id, other.Source.Id)));
+    /// <summary>The answers about two sources as they are stored, and with the keys their channels have today.</summary>
+    private async Task<IReadOnlyList<(MatchDecision Stored, MatchDecision Now)>> GetAnswersAsync(ComparisonSide a, ComparisonSide b, CancellationToken cancellationToken)
+    {
+        var stored = (await queries.GetDecisionsAsync(a.Source.Id, b.Source.Id, cancellationToken))
+            .Select(static answer => new MatchDecision(answer.KeyA, answer.KeyB, answer.Confirmed)).ToList();
+        return stored.Zip(SavedAnswers.Translate(a.Works.Works, b.Works.Works, stored)).ToList();
+    }
+
+    private static IEnumerable<(ComparisonSide A, ComparisonSide B)> Pairs(IReadOnlyList<ComparisonSide> sides) =>
+        sides.SelectMany((side, i) => sides.Skip(i + 1).Select(other => (side, other)));
 
     private async Task<ComparisonSide> LoadAsync(SourceSummary source, IProgress<string>? progress, CancellationToken cancellationToken)
     {

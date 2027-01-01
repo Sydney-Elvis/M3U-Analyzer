@@ -131,8 +131,36 @@ public sealed class CountTreeTests
         var live = CountTree.Section(Small, ContentType.Live);
 
         CollectionAssert.AreEqual(new[] { CountSplit.Group }, CountTree.Splits(Small, Find(live, "Event slots")).ToArray());
-        CollectionAssert.AreEqual(new[] { CountSplit.Group, CountSplit.Country, CountSplit.Quality, CountSplit.Copies }, CountTree.Splits(Small, live).ToArray());
+        CollectionAssert.AreEqual(new[] { CountSplit.Group, CountSplit.Content, CountSplit.Country, CountSplit.Language, CountSplit.Quality, CountSplit.Copies }, CountTree.Splits(Small, live).ToArray());
         CollectionAssert.AreEqual(new[] { CountSplit.Group, CountSplit.Quality, CountSplit.Year, CountSplit.Copies }, CountTree.Splits(Small, CountTree.Section(Small, ContentType.Vod)).ToArray());
+    }
+
+    [TestMethod]
+    public void Split_ByKindOfContentAndLanguage()
+    {
+        var catalog = Catalog(
+            (ContentType.Live, "##### NEWS #####", "USA | News"),
+            (ContentType.Live, "Orbit News", "24/7 | Orbit"),
+            (ContentType.Live, "Orbit News", "Favourites"),
+            (ContentType.Live, "Orbit Laughs", "24/7 | Orbit"),
+            (ContentType.Live, "Orbit Uno", "ITALY"),
+            (ContentType.Live, "Orbit Kids", "AR | Kids"),
+            (ContentType.Live, "01. Redton vs Blueville 17:30", "24/7 | Orbit"),
+            (ContentType.Vod, "Copper Sky (2019)", "IT | Movies"),
+            (ContentType.Vod, "Lake House (2019)", "XXX"),
+            (ContentType.Vod, "Red Cup Final (2019)", "Football Replays"));
+        var live = CountTree.Section(catalog, ContentType.Live);
+        var movies = Find(CountTree.Section(catalog, ContentType.Vod), "Different movies");
+
+        // Entries stand for themselves; a title that is also listed as a normal channel is one.
+        Assert.AreEqual("Regular 3, 24/7 loops 2, Event slots 1, List headings 1", Show(CountTree.Split(catalog, live, CountSplit.Content)));
+        Assert.AreEqual("Regular 3, 24/7 loops 1", Show(CountTree.Split(catalog, Find(live, "Different channels"), CountSplit.Content)));
+        Assert.AreEqual("Not stated 2, Arabic 1, Italian 1", Show(CountTree.Split(catalog, Find(live, "Different channels"), CountSplit.Language)));
+        Assert.AreEqual("Not stated 2, Arabic 1, IT 1", Show(CountTree.Split(catalog, Find(live, "Different channels"), CountSplit.Country)));
+        Assert.AreEqual("Adult 1, Regular 1, Replays 1", Show(CountTree.Split(catalog, movies, CountSplit.Content)));
+        CollectionAssert.IsSubsetOf(new[] { CountSplit.Content, CountSplit.Language }, CountTree.Splits(catalog, movies).ToArray());
+        AssertAddsUp(catalog, live);
+        AssertAddsUp(catalog, CountTree.Section(catalog, ContentType.Vod));
     }
 
     [TestMethod]

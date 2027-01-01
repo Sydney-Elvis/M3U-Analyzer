@@ -1,4 +1,5 @@
 using System.Globalization;
+using M3UAnalyzer.Analysis.Counts;
 using M3UAnalyzer.Analysis.Guides;
 using M3UAnalyzer.Analysis.Matching;
 using M3UAnalyzer.Application.Catalog;
@@ -43,6 +44,7 @@ public sealed class CatalogExporter(CatalogIndexer indexer, CatalogQueries queri
         "Counted as", "Title kind", "Title id", "Country", "Network", "Call sign", "Feed", "Time shift",
         "Quality", "Year", "Name prefix", "Region tags", "Compared as",
         "Guide id", "Guide name", "Guide matched by", "Guide rating", "File type", "Other attributes",
+        "Kind of content", "Place", "Language",
     ];
 
     public async Task<CatalogFiles> WriteAsync(SourceSummary source, string directory, DateTimeOffset localNow, IProgress<string>? progress, CancellationToken cancellationToken)
@@ -193,6 +195,7 @@ public sealed class CatalogExporter(CatalogIndexer indexer, CatalogQueries queri
                 item.TvgId, item.TvgName,
                 !live ? null : guideKnown ? rule ?? "None" : "Unknown", rating, item.ContainerExtension,
                 string.Join("; ", item.Attributes.Where(static pair => pair.Key is not ("group-title" or "tvg-name" or "tvg-id")).OrderBy(static pair => pair.Key, StringComparer.Ordinal).Select(static pair => $"{pair.Key}={pair.Value}")),
+                CountTree.ContentName(use.Content), PlaceNames.Place(work?.Where.Place), PlaceNames.Language(work?.Where.Language),
             ];
         }
     }

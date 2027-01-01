@@ -17,6 +17,7 @@ public static class WorkBuilder
         foreach (var item in items)
         {
             Work work;
+            var content = ContentKindReader.Read(item.ContentType, item.Group, isEvent: false);
             if (item.ContentType == ContentType.Live)
             {
                 var channel = ChannelNameReader.Read(item.Title, item.Group);
@@ -24,22 +25,30 @@ public static class WorkBuilder
                 {
                     events += channel.Skip == ChannelSkip.Event ? 1 : 0;
                     headings += channel.Skip == ChannelSkip.Heading ? 1 : 0;
-                    entries.Add(new EntryUse(item.ItemId, null, channel.Skip == ChannelSkip.Event ? EntryOutcome.Event : EntryOutcome.Heading, VideoQuality.Unknown));
+                    var isEvent = channel.Skip == ChannelSkip.Event;
+                    entries.Add(new EntryUse(item.ItemId, null, isEvent ? EntryOutcome.Event : EntryOutcome.Heading, VideoQuality.Unknown,
+                        isEvent ? ContentKindReader.Read(item.ContentType, item.Group, isEvent) : content));
                     continue;
                 }
 
                 if (channel.Key.Length == 0)
                 {
                     unreadable++;
-                    entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.Unreadable, VideoQuality.Unknown));
+                    entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.Unreadable, VideoQuality.Unknown, content));
                     continue;
                 }
 
-                var key = channel.CallSign is { } call
+                string KeyFor(string? country) => channel.CallSign is { } call
                     ? $"local|{call}"
-                    : $"live|{channel.Country}|{channel.Key}|{channel.Feed}|{channel.TimeShiftHours}";
+                    : $"live|{country}|{channel.Key}|{channel.Feed}|{channel.TimeShiftHours}";
+                var key = KeyFor(channel.Country);
                 work = new Work(key, channel.CallSign is null ? WorkKind.Channel : WorkKind.LocalChannel, item.Title, item.Group, channel.Quality, 1,
-                    channel.Key, channel.Country, null, channel.Feed, channel.TimeShiftHours, channel.CallSign, channel.Network, null);
+                    channel.Key, channel.Country, null, channel.Feed, channel.TimeShiftHours, channel.CallSign, channel.Network, null)
+                {
+                    Where = channel.Where,
+                    Content = content,
+                    FormerKeys = channel.Country == channel.FormerCountry || channel.CallSign is not null ? [] : [KeyFor(channel.FormerCountry)],
+                };
             }
             else if (item.ContentType is ContentType.Vod or ContentType.Series)
             {
@@ -47,28 +56,35 @@ public static class WorkBuilder
                 if (title.Key.Length == 0)
                 {
                     unreadable++;
-                    entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.Unreadable, VideoQuality.Unknown));
+                    entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.Unreadable, VideoQuality.Unknown, content));
                     continue;
                 }
 
                 var kind = item.ContentType == ContentType.Vod ? WorkKind.Movie : WorkKind.Series;
                 var tmdb = item.TmdbId is { Length: > 0 } id && id != "0" ? id : null;
                 work = new Work($"{kind}|{title.Key}|{title.Year}|{title.Country}", kind, item.Title, item.Group, title.Quality, 1,
-                    title.Key, title.Country, title.Year, null, null, null, null, tmdb);
+                    title.Key, title.Country, title.Year, null, null, null, null, tmdb)
+                {
+                    Where = PlaceReader.FromGroup(item.Group),
+                    Content = content,
+                };
             }
             else
             {
-                entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.UnknownType, VideoQuality.Unknown));
+                entries.Add(new EntryUse(item.ItemId, null, EntryOutcome.UnknownType, VideoQuality.Unknown, content));
                 continue;
             }
 
-            entries.Add(new EntryUse(item.ItemId, work.Key, works.ContainsKey(work.Key) ? EntryOutcome.Copy : EntryOutcome.Title, work.Quality));
+            entries.Add(new EntryUse(item.ItemId, work.Key, works.ContainsKey(work.Key) ? EntryOutcome.Copy : EntryOutcome.Title, work.Quality, content));
             works[work.Key] = works.TryGetValue(work.Key, out var existing)
                 ? existing with
                 {
                     Copies = existing.Copies + 1,
                     Quality = work.Quality > existing.Quality ? work.Quality : existing.Quality,
                     TmdbId = existing.TmdbId ?? work.TmdbId,
+                    Where = existing.Where.Place is null && existing.Where.Language is null ? work.Where : existing.Where,
+                    Content = work.Content < existing.Content ? work.Content : existing.Content,
+                    FormerKeys = work.FormerKeys.Count == 0 || existing.FormerKeys.Contains(work.FormerKeys[0]) ? existing.FormerKeys : [.. existing.FormerKeys, work.FormerKeys[0]],
                 }
                 : work;
         }

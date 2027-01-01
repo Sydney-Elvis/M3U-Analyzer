@@ -249,7 +249,9 @@ public sealed class DrillViewModel : ObservableObject
     private static string SplitName(CountSplit split) => split switch
     {
         CountSplit.Group => "By group",
+        CountSplit.Content => "By kind of content",
         CountSplit.Country => "By country",
+        CountSplit.Language => "By language",
         CountSplit.Quality => "By advertised quality",
         CountSplit.Year => "By year",
         _ => "By number of copies",

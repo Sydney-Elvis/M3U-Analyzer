@@ -25,7 +25,13 @@ public sealed record ChannelName(
     string? CallSign,
     string? Network,
     VideoQuality Quality,
-    ChannelSkip Skip);
+    ChannelSkip Skip)
+{
+    public PlaceReading Where { get; init; } = PlaceReading.Unknown;
+
+    /// <summary>The country as it was read before <see cref="PlaceReader"/>.</summary>
+    internal string? FormerCountry { get; init; }
+}
 
 /// <summary>Reads what a live channel name says. Numbers stay part of the name: "News 4" is not "News 5".</summary>
 public static partial class ChannelNameReader
@@ -33,6 +39,7 @@ public static partial class ChannelNameReader
     public static ChannelName Read(string? name, string? group)
     {
         var text = (name ?? string.Empty).Trim();
+        var whole = text;
         if (HeadingPattern().IsMatch(text))
         {
             return Skipped(ChannelSkip.Heading);
@@ -47,12 +54,14 @@ public static partial class ChannelNameReader
         text = DecorationPattern().Replace(text, " ").Replace('◈', '|').Replace('‧', ' ').Trim();
 
         string? country = null;
+        var isUsStation = false;
         var network = NetworkPattern().Match(text) is { Success: true } found ? found.Value.ToUpperInvariant() : null;
 
         // "ST | CITY | NET - CALL": the first part is a US state, so "CA" here is not Canada.
         if (network is not null && StateCityPattern().Match(text) is { Success: true } local)
         {
             country = "US";
+            isUsStation = true;
             text = local.Groups["rest"].Value;
         }
         else if (PrefixPattern().Match(text) is { Success: true } prefix && Countries.Code(prefix.Groups["c"].Value) is { } code)
@@ -66,7 +75,8 @@ public static partial class ChannelNameReader
             text = text[spaced.Length..];
         }
 
-        country ??= Countries.FromGroup(group);
+        var stated = country;
+        country ??= Countries.FormerFromGroup(group);
 
         string? callSign = null;
         if (network is not null && CallSignPattern().Match(text) is { Success: true } call)
@@ -113,11 +123,18 @@ public static partial class ChannelNameReader
                 return match.Value;
             }
 
+            stated ??= country is null ? bracketed : null;
             country ??= bracketed;
             return country == bracketed ? " " : match.Value;
         });
 
-        return new ChannelName(NameText.Key(text), country, feed, shift, callSign, network, quality, ChannelSkip.None);
+        // What was cut from the name above still follows the former country, so that no name key changes.
+        var where = PlaceReader.Read(whole, group, stated, isUsStation);
+        return new ChannelName(NameText.Key(text), where.Country, feed, shift, callSign, network, quality, ChannelSkip.None)
+        {
+            Where = where,
+            FormerCountry = country,
+        };
     }
 
     private static ChannelName Skipped(ChannelSkip reason) => new(string.Empty, null, null, null, null, null, VideoQuality.Unknown, reason);

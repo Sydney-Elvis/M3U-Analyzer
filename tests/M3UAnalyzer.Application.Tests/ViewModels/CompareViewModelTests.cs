@@ -1,5 +1,6 @@
 using M3UAnalyzer.Application.Tests.TestSupport;
 using M3UAnalyzer.Application.ViewModels;
+using M3UAnalyzer.Data.Catalog;
 using M3UAnalyzer.Domain.Sources;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -265,5 +266,35 @@ public sealed class CompareViewModelTests
 
         Assert.AreEqual(("All results", 3), (model.Result, model.Rows.Count));
         Assert.AreEqual("Steps", model.Drill.View);
+    }
+
+    [TestMethod]
+    public async Task AnswerFromBeforeACountryWasReadBetter_StillCounts_AndCanBeForgotten()
+    {
+        const string one = """
+            #EXTM3U
+            #EXTINF:-1 group-title="AR | Kids",AR: Orbit Kids
+            http://example.invalid/live/u/p/1.ts
+            """;
+        const string two = """
+            #EXTM3U
+            #EXTINF:-1 group-title="USA",Harbor TV
+            http://example.invalid/live/u/p/2.ts
+            """;
+        var (app, model) = await ComparedAsync(one, two);
+        await using var _ = app;
+        Assert.AreEqual(2, model.Rows.Count);
+
+        var ids = model.Choices.ToDictionary(static choice => choice.Source.Name, static choice => choice.Source.Id);
+        var queries = app.Services.GetRequiredService<CompareQueries>();
+        await queries.SetDecisionAsync(ids["Alpha"], ids["Beta"], "live|AR|orbitkids||", "live|US|harbortv||", true, CancellationToken.None);
+        await model.CompareCommand.ExecuteAsync(null);
+        Assert.AreEqual((1, 1), (model.Rows.Count, model.AnswerCount));
+
+        model.Selected = model.Rows[0];
+        model.SelectedLink = model.Links.Single();
+        await model.ForgetCommand.ExecuteAsync(null);
+        Assert.AreEqual((2, 0), (model.Rows.Count, model.AnswerCount));
+        Assert.AreEqual(0, (await queries.GetDecisionsAsync(ids["Alpha"], ids["Beta"], CancellationToken.None)).Count);
     }
 }

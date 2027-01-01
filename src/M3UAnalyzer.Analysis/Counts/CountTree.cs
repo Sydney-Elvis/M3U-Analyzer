@@ -10,7 +10,7 @@ namespace M3UAnalyzer.Analysis.Counts;
 /// <param name="Parts">Steps that together make up the number, or empty.</param>
 public sealed record CountNode(string Title, string Meaning, int Count, IReadOnlyList<int> Entries, bool CountsTitles, IReadOnlyList<CountNode> Parts);
 
-public enum CountSplit { Group, Country, Quality, Year, Copies }
+public enum CountSplit { Group, Content, Country, Language, Quality, Year, Copies }
 
 /// <summary>Explains the numbers of one source step by step. The parts of a number always add up to it.</summary>
 public static class CountTree
@@ -115,25 +115,34 @@ public static class CountTree
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(node);
-        bool channels = false, titles = false;
+        bool channels = false, titles = false, languages = false;
+        var contents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var position in node.Entries)
         {
+            contents.Add(Content(catalog, node.CountsTitles, position));
             if (catalog.WorkOf(position) is { } work)
             {
                 var channel = work.Kind is WorkKind.Channel or WorkKind.LocalChannel;
                 channels |= channel;
                 titles |= !channel;
-                if (channels && titles)
-                {
-                    break;
-                }
+                languages |= channel || work.Where.Language is not null;
             }
         }
 
         var result = new List<CountSplit> { CountSplit.Group };
+        if (contents.Count > 1)
+        {
+            result.Add(CountSplit.Content);
+        }
+
         if (channels)
         {
             result.Add(CountSplit.Country);
+        }
+
+        if (languages)
+        {
+            result.Add(CountSplit.Language);
         }
 
         if (channels || titles)
@@ -191,7 +200,11 @@ public static class CountTree
             case CountSplit.Group:
                 return catalog.Items[position].Group is { } group && !string.IsNullOrWhiteSpace(group) ? group : "No group";
             case CountSplit.Country:
-                return work?.Country ?? NotStated;
+                return work?.Country ?? PlaceNames.Place(work?.Where.Place) ?? NotStated;
+            case CountSplit.Content:
+                return Content(catalog, countsTitles, position);
+            case CountSplit.Language:
+                return PlaceNames.Language(work?.Where.Language) ?? NotStated;
             case CountSplit.Year:
                 return work?.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? NotStated;
             case CountSplit.Copies:
@@ -201,6 +214,22 @@ public static class CountTree
                 return quality == VideoQuality.Unknown ? NotStated : quality.ToString();
         }
     }
+
+    private static string Content(CountCatalog catalog, bool countsTitles, int position)
+    {
+        var use = catalog.List.Entries[position];
+        return use.Outcome == EntryOutcome.Heading ? "List headings"
+            : ContentName(countsTitles && catalog.WorkOf(position) is { } work ? work.Content : use.Content);
+    }
+
+    public static string ContentName(ContentKind content) => content switch
+    {
+        ContentKind.Regular => "Regular",
+        ContentKind.Loop => "24/7 loops",
+        ContentKind.Event => "Event slots",
+        ContentKind.Replay => "Replays",
+        _ => "Adult",
+    };
 
     private static List<int> OfKind(CountCatalog catalog, List<int> titles, WorkKind kind) => titles.Where(position => catalog.WorkOf(position)?.Kind == kind).ToList();
 }
