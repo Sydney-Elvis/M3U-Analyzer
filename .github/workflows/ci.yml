@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,14 +22,18 @@ jobs:
           # 11 builds M3Undle.Core; 10 runs this repository's tests.
           dotnet-version: |
             10.0.x
-            11.0.x
+            11.0.1xx
       - name: Get M3Undle.Core
         shell: bash
         run: bash scripts/setup-core.sh
       - name: Test
         run: dotnet test --solution M3UAnalyzer.slnx
+      - name: Choose Xcode (Mac)
+        if: runner.os == 'macOS'
+        run: sudo xcode-select -s /Applications/Xcode_26.0.1.app
+      # Newer workloads need Xcode 27.3, which GitHub's standard Mac runners do not have. Change both versions together.
       - name: Install MAUI (Mac)
         if: runner.os == 'macOS'
-        run: dotnet workload install maui
+        run: dotnet workload install maui-maccatalyst --version 11.0.101.1
       - name: Build the app
         run: dotnet build src/M3UAnalyzer.Desktop/M3UAnalyzer.Desktop.csproj

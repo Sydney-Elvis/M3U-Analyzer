@@ -28,7 +28,7 @@ internal static class ExportDialog
             // Explorer wants /select,"path" exactly so; "open" takes its arguments one by one.
             var start = OperatingSystem.IsWindows()
                 ? new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"")
-                : new ProcessStartInfo("/usr/bin/open", ["-R", file]);
+                : new ProcessStartInfo("/usr/bin/open", new[] { "-R", file });
             start.UseShellExecute = false;
             using var process = Process.Start(start);
             return process is not null;
